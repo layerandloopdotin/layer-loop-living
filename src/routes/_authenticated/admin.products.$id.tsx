@@ -373,16 +373,16 @@ function ProductEditor() {
       category_ids: f.category_ids,
       space_ids: f.space_ids,
       images: f.images,
-      colors: f.colors.filter((c) => c.name.trim()) as unknown as Json,
-      specs: f.specs.filter((s) => s.label.trim()) as unknown as Json,
-      care: f.care.filter((s) => s.label.trim()) as unknown as Json,
+      colors: f.colors.filter((c) => c.name.trim()) as unknown as NonNullable<Json>,
+      specs: f.specs.filter((s) => s.label.trim()) as unknown as NonNullable<Json>,
+      care: f.care.filter((s) => s.label.trim()) as unknown as NonNullable<Json>,
       variants: f.variants
         .filter((v) => v.name.trim())
         .map((v) => ({
           name: v.name.trim(),
           price: Number(v.price || 0),
           image: v.image,
-        })) as unknown as Json,
+        })) as unknown as NonNullable<Json>,
       engravable: f.engravable,
       engraving_price: Math.max(0, Number(f.engraving_price) || 0),
       engraving_max_chars: Math.min(
@@ -449,7 +449,7 @@ function ProductEditor() {
       );
       const cfSave = await supabase
         .from("site_content")
-        .upsert({ key: "cultureFilters", data: { items: nextFilters } as unknown as Json });
+        .upsert({ key: "cultureFilters", data: { items: nextFilters } as unknown as NonNullable<Json> });
       if (cfSave.error) {
         setBusy(false);
         toast.error(

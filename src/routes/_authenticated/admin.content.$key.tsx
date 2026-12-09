@@ -85,7 +85,7 @@ function ContentEditor() {
   const save = async () => {
     if (!value) return;
     setBusy(true);
-    const { error } = await supabase.from("site_content").upsert({ key, data: value as Json });
+    const { error } = await supabase.from("site_content").upsert({ key, data: value as NonNullable<Json> });
     setBusy(false);
     if (error) {
       toast.error(`Couldn't save: ${error.message}`);

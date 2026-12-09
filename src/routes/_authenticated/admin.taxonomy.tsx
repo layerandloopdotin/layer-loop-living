@@ -88,7 +88,7 @@ function CultureFiltersEditor() {
   const persist = async (next: CultureFilterOption[]) => {
     const { error } = await supabase
       .from("site_content")
-      .upsert({ key: "cultureFilters", data: { items: next } as unknown as Json });
+      .upsert({ key: "cultureFilters", data: { items: next } as unknown as NonNullable<Json> });
     if (error) {
       toast.error(error.message);
       return;

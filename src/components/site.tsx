@@ -1,20 +1,24 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Heart, Menu, MessageCircle, ShoppingBag, User } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import {
+  ArrowRight,
+  Heart,
+  Menu,
+  MessageCircle,
+  ShoppingBag,
+  User,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatPrice } from "@/lib/currency";
-import { shop, useShop } from "@/lib/shop";
+import { filterShopByCatalog, shop, useShop } from "@/lib/shop";
+import { styledTextProps } from "@/lib/cms-typography";
 import { useSite, waHref } from "@/lib/site";
 import { img } from "@/lib/media";
 import { WorldSwitch } from "@/components/worlds";
-import { useActiveWorld } from "@/lib/world";
 import {
-  CartPanel,
   HeaderSearch,
   HoverMenu,
   ProductsPanel,
-  ProfilePanel,
-  WishlistPanel,
 } from "@/components/header-menus";
 
 /** Wishlist toggle — an outline heart that fills in once saved. */
@@ -63,7 +67,10 @@ export function Logo({ dot = false }: { dot?: boolean }) {
       ) : (
         <>
           {dot && <span className="h-4 w-4 shrink-0 rounded-full bg-primary" />}
-          <span className="truncate whitespace-nowrap font-display text-base font-bold md:text-lg">
+          <span
+            {...styledTextProps(s, "brand")}
+            className="truncate whitespace-nowrap font-display text-base font-bold md:text-lg"
+          >
             {s.brand}
           </span>
         </>
@@ -72,82 +79,107 @@ export function Logo({ dot = false }: { dot?: boolean }) {
   );
 }
 
-function HeaderIcon({
-  to,
-  label,
+export function FloatingCountBadge({
   count,
-  children,
+  className = "-right-1.5 -top-1.5",
 }: {
-  to: "/cart" | "/wishlist" | "/account";
-  label: string;
   count: number;
-  children: ReactNode;
+  className?: string;
 }) {
+  if (count <= 0) return null;
   return (
-    <Link
-      to={to}
-      aria-label={`${label}${count ? ` (${count})` : ""}`}
-      className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink-line text-ink-foreground transition-colors hover:border-ink-foreground"
+    <span
+      className={`absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums ${className}`}
     >
-      {children}
-      {count > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
-          {count}
-        </span>
-      )}
-    </Link>
+      {count}
+    </span>
   );
 }
 
-function MobileMenu() {
+function BurgerMenu({
+  cartCount,
+  wishlistCount,
+}: {
+  cartCount: number;
+  wishlistCount: number;
+}) {
   const s = useSite().content("settings");
-  const world = useActiveWorld();
   const [open, setOpen] = useState(false);
+  const badgeTotal = cartCount;
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
           type="button"
-          aria-label="Open menu"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink-line text-ink-foreground md:hidden"
+          aria-label={`Open menu${badgeTotal ? ` (${badgeTotal} in cart)` : ""}`}
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink-line text-ink-foreground transition-colors hover:border-ink-foreground"
         >
           <Menu className="h-4 w-4" />
+          <FloatingCountBadge count={badgeTotal} className="-right-1 -top-1" />
         </button>
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="flex w-[85vw] max-w-sm flex-col border-ink-line bg-ink text-ink-foreground"
+        className="flex w-[86vw] max-w-sm flex-col border-ink-line bg-ink text-ink-foreground"
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
-        <div className="mt-10">
+
+        <div className="mt-8">
           <WorldSwitch />
         </div>
-        <nav className="mt-4 flex flex-col">
+
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <Link
+            to="/wishlist"
+            onClick={() => setOpen(false)}
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-line bg-ink-soft px-3 py-3 text-center transition-colors hover:border-ink-foreground"
+          >
+            <span className="relative inline-flex items-center justify-center">
+              <Heart className="h-4 w-4" fill={wishlistCount > 0 ? "currentColor" : "none"} />
+              <FloatingCountBadge count={wishlistCount} className="-right-2.5 -top-2" />
+            </span>
+            <span className="text-xs font-semibold">Wishlist</span>
+          </Link>
+          <Link
+            to="/cart"
+            onClick={() => setOpen(false)}
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-line bg-ink-soft px-3 py-3 text-center transition-colors hover:border-ink-foreground"
+          >
+            <span className="relative inline-flex items-center justify-center">
+              <ShoppingBag className="h-4 w-4" />
+              <FloatingCountBadge count={cartCount} className="-right-2.5 -top-2" />
+            </span>
+            <span className="text-xs font-semibold">Cart</span>
+          </Link>
+          <Link
+            to="/account"
+            onClick={() => setOpen(false)}
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-line bg-ink-soft px-3 py-3 text-center transition-colors hover:border-ink-foreground"
+          >
+            <User className="h-4 w-4" />
+            <span className="text-xs font-semibold">My account</span>
+          </Link>
+        </div>
+
+        <nav className="mt-5 flex flex-col">
           {s.nav
-            .filter(
-              (n) => n.path !== "/contactus" && !(world === "culture" && n.path === "/custom"),
-            )
+            .filter((n) => n.path !== "/contactus")
             .map((n) => (
               <Link
                 key={n.label + n.path}
                 to={n.path as "/"}
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: true }}
-                className="border-b border-ink-line py-4 font-display text-2xl font-bold uppercase text-ink-muted"
+                className="border-b border-ink-line py-3.5 font-display text-xl font-bold uppercase text-ink-muted transition-colors hover:text-ink-foreground"
                 activeProps={{ className: "!text-ink-foreground" }}
               >
                 {n.label}
               </Link>
             ))}
         </nav>
-        <Link
-          to="/account"
-          onClick={() => setOpen(false)}
-          className="border-b border-ink-line py-4 font-display text-2xl font-bold uppercase text-ink-muted"
-        >
-          My account
-        </Link>
-        <div className="mt-auto space-y-3 pb-4">
+
+        <div className="mt-auto space-y-3 pb-4 pt-6">
           <Link
             to="/contactus"
             onClick={() => setOpen(false)}
@@ -181,26 +213,27 @@ function MobileMenu() {
 const hiddenNav = (path: string) => path === "/" || path === "/contactus";
 
 export function SiteHeader() {
-  const { cart, wishlist } = useShop();
-  const s = useSite().content("settings");
+  const rawShop = useShop();
+  const site = useSite();
+  const s = site.content("settings");
   const [searching, setSearching] = useState(false);
-  const world = useActiveWorld();
-  const nav = s.nav.filter(
-    (n) => !hiddenNav(n.path) && !(world === "culture" && n.path === "/custom"),
+  const nav = s.nav.filter((n) => !hiddenNav(n.path));
+
+  // Clean out stale/deleted slugs so phantom counts can never appear
+  useEffect(() => {
+    if (site.products.length > 0) {
+      shop.prune((slug) => Boolean(site.bySlug(slug)));
+    }
+  }, [site]);
+
+  const { cartCount, wishlistCount } = filterShopByCatalog(rawShop, (slug) =>
+    Boolean(site.bySlug(slug)),
   );
+
   return (
     <header className="relative z-40 border-b border-ink-line bg-ink text-ink-foreground">
-      <div className="border-b border-ink-line/60">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 md:px-6">
-          <WorldSwitch compact />
-          <span className="hidden items-center gap-1.5 text-[11px] text-ink-muted sm:inline-flex">
-            <ArrowLeft className="h-3 w-3 text-primary animate-nudge-left" aria-hidden="true" />
-            <span>{s.tagline}</span>
-          </span>
-        </div>
-      </div>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:gap-6 md:px-6 md:py-4">
-        <div className={`flex min-w-0 items-center gap-10 ${searching ? "max-md:hidden" : ""}`}>
+        <div className={`flex min-w-0 items-center gap-8 lg:gap-10 ${searching ? "max-md:hidden" : ""}`}>
           <Logo />
           {!searching && (
             <nav className="hidden items-center gap-7 text-sm md:flex">
@@ -230,36 +263,13 @@ export function SiteHeader() {
         <div
           className={`flex items-center justify-end gap-2 ${searching ? "min-w-0 flex-1" : "shrink-0"}`}
         >
+          {!searching && (
+            <div className="inline-flex shrink-0">
+              <WorldSwitch compact />
+            </div>
+          )}
           <HeaderSearch open={searching} setOpen={setSearching} />
-          <HoverMenu
-            trigger={
-              <HeaderIcon to="/wishlist" label="Favourites" count={wishlist.length}>
-                <Heart className="h-4 w-4" fill={wishlist.length ? "currentColor" : "none"} />
-              </HeaderIcon>
-            }
-          >
-            <WishlistPanel />
-          </HoverMenu>
-          <HoverMenu
-            trigger={
-              <HeaderIcon to="/cart" label="Cart" count={cart.reduce((sum, c) => sum + c.qty, 0)}>
-                <ShoppingBag className="h-4 w-4" />
-              </HeaderIcon>
-            }
-          >
-            <CartPanel />
-          </HoverMenu>
-          <HoverMenu
-            width="w-60"
-            trigger={
-              <HeaderIcon to="/account" label="My account" count={0}>
-                <User className="h-4 w-4" />
-              </HeaderIcon>
-            }
-          >
-            <ProfilePanel />
-          </HoverMenu>
-          {!searching && <MobileMenu />}
+          {!searching && <BurgerMenu cartCount={cartCount} wishlistCount={wishlistCount} />}
         </div>
       </div>
     </header>
@@ -278,10 +288,17 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
           <Logo dot />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-muted">{s.footerText}</p>
+          <p
+            {...styledTextProps(s, "footerText")}
+            className="mt-4 max-w-xs text-sm leading-relaxed text-ink-muted"
+          >
+            {s.footerText}
+          </p>
         </div>
         <div>
-          <h4 className={footHead}>{s.footerExplore}</h4>
+          <h4 {...styledTextProps(s, "footerExplore")} className={footHead}>
+            {s.footerExplore}
+          </h4>
           <ul className="mt-4 space-y-2 text-sm text-ink-muted">
             <li>
               <Link to="/products" className={footLink}>
@@ -298,7 +315,9 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h4 className={footHead}>{s.footerCompany}</h4>
+          <h4 {...styledTextProps(s, "footerCompany")} className={footHead}>
+            {s.footerCompany}
+          </h4>
           <ul className="mt-4 space-y-2 text-sm text-ink-muted">
             <li>
               <Link to="/about" className={footLink}>
@@ -323,7 +342,9 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h4 className={footHead}>{s.footerSocial}</h4>
+          <h4 {...styledTextProps(s, "footerSocial")} className={footHead}>
+            {s.footerSocial}
+          </h4>
           <ul className="mt-4 space-y-2 text-sm text-ink-muted">
             {s.socials.map((x) => (
               <li key={x.label + x.url}>
@@ -336,7 +357,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-4 border-t border-ink-line px-6 py-6 text-xs text-ink-muted">
-        <span>{s.copyright}</span>
+        <span {...styledTextProps(s, "copyright")}>{s.copyright}</span>
         <span className="flex flex-wrap gap-6">
           <Link to="/terms" className={footLink}>
             {site.content("terms").title}
@@ -366,9 +387,11 @@ function WhatsAppButton() {
   );
 }
 
-export function Page({ children }: { children: ReactNode }) {
+export function Page({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div
+      className={`flex min-h-screen flex-col ${dark ? "bg-ink text-ink-foreground" : "bg-background text-foreground"}`}
+    >
       <SiteHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter />

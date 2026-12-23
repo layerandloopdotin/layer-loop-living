@@ -1,10 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, MousePointerClick } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CenterRail } from "@/components/center-rail";
+import { CustomWorkflowPreview } from "@/components/custom-workflow-preview";
 import { ProductCard } from "@/components/site";
 import { Button } from "@/components/ui/button";
 import type { World } from "@/lib/catalog";
+import { styledTextProps } from "@/lib/cms-typography";
 import { img } from "@/lib/media";
 import { useContent } from "@/lib/site";
 import { setWorld, useActiveWorld } from "@/lib/world";
@@ -163,16 +165,25 @@ export function TwoWorlds() {
           <ChevronRight className="h-4 w-4" />
         </span>
         {!touched && (
-          <span className="absolute left-1/2 top-[calc(50%+2.4rem)] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink-foreground/30 bg-ink/85 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-foreground shadow-md backdrop-blur">
+          <span
+            {...styledTextProps(c, "dragHint")}
+            className="absolute left-1/2 top-[calc(50%+2.4rem)] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink-foreground/30 bg-ink/85 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-foreground shadow-md backdrop-blur"
+          >
             <MousePointerClick className="h-3 w-3 text-primary" /> {c.dragHint || "Drag or tap"}
           </span>
         )}
       </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-ink/80 to-transparent px-6 pb-16 pt-8 text-center text-ink-foreground md:pt-12">
-        <h1 className="whitespace-pre-line font-display text-3xl font-extrabold uppercase leading-[1.05] md:text-6xl">
+        <h1
+          {...styledTextProps(c, "worldsTitle")}
+          className="whitespace-pre-line font-display text-3xl font-extrabold uppercase leading-[1.05] md:text-6xl"
+        >
           {c.worldsTitle}
         </h1>
-        <p className="mt-3 text-xs uppercase tracking-[0.3em] text-ink-foreground/80">
+        <p
+          {...styledTextProps(c, "worldsHint")}
+          className="mt-3 text-xs uppercase tracking-[0.3em] text-ink-foreground/80"
+        >
           {c.worldsHint}
         </p>
       </div>
@@ -181,11 +192,22 @@ export function TwoWorlds() {
         onClick={() => enter("space")}
         className={`absolute bottom-6 left-4 rounded-2xl border border-ink-foreground/20 bg-ink/80 px-4 py-3 text-left text-ink-foreground backdrop-blur transition-all hover:border-ink-foreground md:bottom-10 md:left-10 md:px-6 md:py-4 ${side === "space" ? "scale-105" : "opacity-85 hover:opacity-100"}`}
       >
-        <span className="block font-display text-xl font-extrabold uppercase md:text-3xl">
+        <span
+          {...styledTextProps(c, "spaceLabel")}
+          className="block font-display text-xl font-extrabold uppercase md:text-3xl"
+        >
           {c.spaceLabel}
         </span>
-        <span className="hidden text-xs text-ink-muted md:block">{c.spaceLine}</span>
-        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-ink-foreground px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+        <span
+          {...styledTextProps(c, "spaceLine")}
+          className="hidden text-xs text-ink-muted md:block"
+        >
+          {c.spaceLine}
+        </span>
+        <span
+          {...styledTextProps(c, "spaceButton")}
+          className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-ink-foreground px-2.5 py-0.5 text-[11px] font-semibold text-ink"
+        >
           {c.spaceButton || "Enter Space"} <ArrowRight className="h-3 w-3" />
         </span>
       </button>
@@ -194,11 +216,22 @@ export function TwoWorlds() {
         onClick={() => enter("culture")}
         className={`absolute bottom-6 right-4 rounded-2xl bg-pop-blue px-4 py-3 text-right text-pop-blue-foreground shadow-lg transition-all md:bottom-10 md:right-10 md:px-6 md:py-4 ${side === "culture" ? "scale-105 -rotate-2" : "opacity-85 hover:opacity-100"}`}
       >
-        <span className="block font-display text-xl font-extrabold uppercase md:text-3xl">
+        <span
+          {...styledTextProps(c, "cultureLabel")}
+          className="block font-display text-xl font-extrabold uppercase md:text-3xl"
+        >
           {c.cultureLabel}
         </span>
-        <span className="hidden text-xs opacity-80 md:block">{c.cultureLine}</span>
-        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-pop-orange px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+        <span
+          {...styledTextProps(c, "cultureLine")}
+          className="hidden text-xs opacity-80 md:block"
+        >
+          {c.cultureLine}
+        </span>
+        <span
+          {...styledTextProps(c, "cultureButton")}
+          className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-pop-orange px-2.5 py-0.5 text-[11px] font-semibold text-foreground"
+        >
           {c.cultureButton || "Enter Culture"} <ArrowRight className="h-3 w-3" />
         </span>
       </button>
@@ -206,7 +239,7 @@ export function TwoWorlds() {
   );
 }
 
-/** Full-width swipeable rail with arrows; reports the active slide. */
+/** Full-width swipeable rail with bidirectional infinite wrap-around looping. */
 export function FullRail({
   items,
   label,
@@ -218,217 +251,327 @@ export function FullRail({
   dark?: boolean;
   inset?: boolean;
 }) {
+  const count = items.length;
+  const loopable = count > 1;
+  const slots = loopable ? [items[count - 1]!, ...items, items[0]!] : items;
+
   const track = useRef<HTMLDivElement>(null);
-  const [i, setI] = useState(0);
-  const go = (n: number) => {
+  const [slot, setSlot] = useState(loopable ? 1 : 0);
+  const slotRef = useRef(loopable ? 1 : 0);
+  const suppressUntil = useRef(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const snapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const drag = useRef<{ x: number; left: number; startSlot: number; moved: boolean } | null>(null);
+
+  const jumpSlot = (target: number) => {
     const t = track.current;
-    if (t)
-      t.scrollTo({
-        left: Math.max(0, Math.min(items.length - 1, n)) * t.clientWidth,
-        behavior: "smooth",
-      });
+    if (!t || !t.clientWidth) return;
+    slotRef.current = target;
+    setSlot(target);
+    suppressUntil.current = Date.now() + 180;
+    const prevSnap = t.style.scrollSnapType;
+    t.style.scrollSnapType = "none";
+    t.scrollLeft = target * t.clientWidth;
+    requestAnimationFrame(() => {
+      if (track.current) track.current.style.scrollSnapType = prevSnap;
+    });
   };
-  const arrow = dark
-    ? "bg-ink-foreground/15 text-ink-foreground"
-    : "bg-foreground/10 text-foreground";
+
+  const scheduleNormalize = (delay = 160) => {
+    clearTimeout(settleTimer.current);
+    if (!loopable) return;
+    settleTimer.current = setTimeout(() => {
+      const cur = slotRef.current;
+      if (cur === 0) jumpSlot(count);
+      else if (cur >= count + 1) jumpSlot(1);
+    }, delay);
+  };
+
+  const goSlot = (target: number, smooth = true) => {
+    const t = track.current;
+    if (!t || !count) return;
+    if (!loopable) {
+      jumpSlot(0);
+      return;
+    }
+    clearTimeout(snapTimer.current);
+    const clamped = Math.max(0, Math.min(slots.length - 1, target));
+    if (!smooth) {
+      jumpSlot(clamped);
+      return;
+    }
+    slotRef.current = clamped;
+    setSlot(clamped);
+    suppressUntil.current = Date.now() + 340;
+    t.scrollTo({ left: clamped * t.clientWidth, behavior: "smooth" });
+    if (clamped === 0 || clamped === slots.length - 1) {
+      scheduleNormalize(420);
+    }
+  };
+
+  useEffect(() => {
+    if (!loopable) return;
+    jumpSlot(1);
+    const raf = requestAnimationFrame(() => jumpSlot(1));
+    return () => cancelAnimationFrame(raf);
+  }, [count, loopable]);
+
+  useEffect(() => {
+    const t = track.current;
+    if (!t) return;
+    let lastW = t.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (!t.clientWidth || Math.abs(t.clientWidth - lastW) < 2) return;
+      lastW = t.clientWidth;
+      jumpSlot(slotRef.current);
+    });
+    ro.observe(t);
+    return () => {
+      ro.disconnect();
+      clearTimeout(settleTimer.current);
+      clearTimeout(snapTimer.current);
+    };
+  }, [count]);
+
+  const snapIfMisaligned = () => {
+    const t = track.current;
+    if (!t || !t.clientWidth || drag.current) return;
+    const nearest = Math.max(0, Math.min(slots.length - 1, Math.round(t.scrollLeft / t.clientWidth)));
+    const offset = Math.abs(t.scrollLeft - nearest * t.clientWidth);
+    if (offset > 2) {
+      goSlot(nearest, true);
+    } else if (loopable && (nearest === 0 || nearest >= count + 1)) {
+      jumpSlot(nearest === 0 ? count : 1);
+    }
+  };
+
+  const onScroll = () => {
+    const t = track.current;
+    if (!t || !t.clientWidth || Date.now() < suppressUntil.current) return;
+    const nextSlot = Math.max(0, Math.min(slots.length - 1, Math.round(t.scrollLeft / t.clientWidth)));
+    slotRef.current = nextSlot;
+    setSlot(nextSlot);
+    clearTimeout(snapTimer.current);
+    snapTimer.current = setTimeout(snapIfMisaligned, 140);
+    if (loopable && (nextSlot === 0 || nextSlot >= count + 1)) {
+      scheduleNormalize(220);
+    }
+  };
+
+  const logicalIndex = loopable
+    ? slot === 0
+      ? count - 1
+      : slot >= count + 1
+        ? 0
+        : slot - 1
+    : 0;
+
+  const hoverArrow = dark
+    ? "border-ink-foreground/25 bg-ink/80 text-ink-foreground hover:bg-ink"
+    : "border-border/70 bg-background/90 text-foreground hover:bg-background";
+
   return (
     <div className={`relative ${inset ? "mx-auto max-w-7xl px-4 md:px-6" : ""}`} aria-label={label}>
-      <div
-        ref={track}
-        onScroll={() => {
-          const t = track.current;
-          if (t) setI(Math.round(t.scrollLeft / t.clientWidth));
-        }}
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
-      >
-        {items.map((r, n) => (
-          <div key={n} className="w-full shrink-0 snap-center">
-            {r(n === i)}
-          </div>
-        ))}
+      <div className="group/rail relative">
+        <div
+          ref={track}
+          onScroll={onScroll}
+          onPointerDown={(e) => {
+            if (e.pointerType !== "mouse" || !loopable) return;
+            clearTimeout(settleTimer.current);
+            clearTimeout(snapTimer.current);
+            drag.current = {
+              x: e.clientX,
+              left: e.currentTarget.scrollLeft,
+              startSlot: slotRef.current,
+              moved: false,
+            };
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (!d || !e.buttons) return;
+            if (Math.abs(e.clientX - d.x) > 6) {
+              d.moved = true;
+              e.currentTarget.style.scrollSnapType = "none";
+              e.currentTarget.scrollLeft = d.left - (e.clientX - d.x);
+            }
+          }}
+          onPointerUp={(e) => {
+            const d = drag.current;
+            if (!d) return;
+            drag.current = null;
+            e.currentTarget.style.scrollSnapType = "";
+            const dx = d.x - e.clientX;
+            const threshold = Math.min(64, Math.max(28, e.currentTarget.clientWidth * 0.1));
+            if (Math.abs(dx) >= threshold) {
+              goSlot(d.startSlot + (dx > 0 ? 1 : -1), true);
+            } else {
+              goSlot(d.startSlot, true);
+            }
+          }}
+          onPointerLeave={(e) => {
+            const d = drag.current;
+            if (!d) return;
+            drag.current = null;
+            e.currentTarget.style.scrollSnapType = "";
+            const dx = d.x - e.clientX;
+            const threshold = Math.min(64, Math.max(28, e.currentTarget.clientWidth * 0.1));
+            if (Math.abs(dx) >= threshold) {
+              goSlot(d.startSlot + (dx > 0 ? 1 : -1), true);
+            } else {
+              goSlot(d.startSlot, true);
+            }
+          }}
+          onClickCapture={(e) => {
+            if (drag.current?.moved) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+          onDragStart={(e) => e.preventDefault()}
+          className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] md:cursor-grab md:active:cursor-grabbing"
+        >
+          {slots.map((r, s) => {
+            const itemLogical = loopable
+              ? s === 0
+                ? count - 1
+                : s >= count + 1
+                  ? 0
+                  : s - 1
+              : s;
+            return (
+              <div key={s} className="w-full shrink-0 snap-center snap-always">
+                {r(itemLogical === logicalIndex)}
+              </div>
+            );
+          })}
+        </div>
+        {loopable && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Previous"
+              title="Previous"
+              onClick={() => goSlot(slotRef.current - 1, true)}
+              className={`pointer-events-none absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 rounded-full border opacity-0 shadow-lg backdrop-blur-sm transition-opacity duration-200 group-hover/rail:pointer-events-auto group-hover/rail:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 md:inline-flex ${hoverArrow}`}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Next"
+              title="Next"
+              onClick={() => goSlot(slotRef.current + 1, true)}
+              className={`pointer-events-none absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 rounded-full border opacity-0 shadow-lg backdrop-blur-sm transition-opacity duration-200 group-hover/rail:pointer-events-auto group-hover/rail:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 md:inline-flex ${hoverArrow}`}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </>
+        )}
       </div>
-      {items.length > 1 && (
+      {loopable && (
         <div className="mt-4 flex items-center justify-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Previous"
-            onClick={() => go(i - 1)}
-            className={`h-8 w-8 rounded-full ${arrow}`}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
           {items.map((_, n) => (
             <button
               key={n}
               type="button"
               aria-label={`Slide ${n + 1}`}
-              onClick={() => go(n)}
-              className={`h-1.5 rounded-full transition-all ${n === i ? "w-6 bg-primary" : `w-1.5 ${dark ? "bg-ink-foreground/40" : "bg-foreground/30"}`}`}
+              onClick={() => goSlot(n + 1, true)}
+              className={`h-1.5 rounded-full transition-all ${n === logicalIndex ? "w-6 bg-primary" : `w-1.5 ${dark ? "bg-ink-foreground/40" : "bg-foreground/30"}`}`}
             />
           ))}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Next"
-            onClick={() => go(i + 1)}
-            className={`h-8 w-8 rounded-full ${arrow}`}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
         </div>
       )}
     </div>
   );
 }
 
-/** Full-screen cover: interactive two-worlds slide plus any CMS cover/studio slides. */
+/** Interactive Two Worlds split hero on the landing homepage. */
 export function CoverCarousel() {
-  const c = useContent("home");
-  const slideCls = "h-[74svh] min-h-[460px] md:h-[calc(100svh-120px)]";
-  const slides: ((on: boolean) => ReactNode)[] = [
-    () => (
-      <div className={slideCls}>
-        <TwoWorlds />
-      </div>
-    ),
-    ...c.coverSlides
-      .filter((s) => s.title || s.image)
-      .map((s) => () => (
-        <div className={`relative overflow-hidden bg-ink text-ink-foreground ${slideCls}`}>
-          {s.image && (
-            <img
-              src={img(s.image)}
-              alt={s.title}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/25" />
-          <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-6 pb-12 pt-16 md:px-12 md:pb-16">
-            {s.eyebrow && (
-              <p className="text-xs font-bold uppercase tracking-[0.25em] text-primary">
-                {s.eyebrow}
-              </p>
-            )}
-            {s.title && (
-              <h2 className="mt-3 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.08] md:text-6xl">
-                {s.title}
-              </h2>
-            )}
-            {s.text && (
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base">
-                {s.text}
-              </p>
-            )}
-            {s.button && (
-              <div className="mt-7">
-                <Link
-                  to={(s.link || "/") as "/"}
-                  className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
-                >
-                  {s.button} <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )),
-    ...(c.studioTitle.trim()
-      ? [
-          () => (
-            <div className={`relative overflow-hidden bg-ink text-ink-foreground ${slideCls}`}>
-              {c.studioImage && (
-                <img
-                  src={img(c.studioImage)}
-                  alt={c.studioTitle}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/25" />
-              <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-6 pb-12 pt-16 md:px-12 md:pb-16">
-                {c.studioEyebrow && (
-                  <p className="text-xs font-bold uppercase tracking-[0.25em] text-primary">
-                    {c.studioEyebrow}
-                  </p>
-                )}
-                <h2 className="mt-3 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.08] md:text-6xl">
-                  {c.studioTitle}
-                </h2>
-                {c.studioText && (
-                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base">
-                    {c.studioText}
-                  </p>
-                )}
-                {c.studioButton && (
-                  <div className="mt-7">
-                    <a
-                      href="#studio-projects"
-                      className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
-                    >
-                      {c.studioButton} <ArrowRight className="h-4 w-4" />
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          ),
-        ]
-      : []),
-  ];
-  if (slides.length === 1) {
-    return (
-      <section className="h-[78svh] min-h-[480px] md:h-[calc(100svh-72px)]">
-        <TwoWorlds />
-      </section>
-    );
-  }
   return (
-    <section className="bg-ink pb-4">
-      <FullRail dark label="Cover highlights" items={slides} />
+    <section className="h-[78svh] min-h-[480px] bg-ink md:h-[calc(100svh-72px)]">
+      <TwoWorlds />
     </section>
   );
 }
 
-/** Two big panels: Space on the left, Culture on the right. */
-export function WorldPanels() {
+/** Two panels: Space on the left, Culture on the right — sized to fit comfortably in one 13-inch laptop screen. */
+export function WorldPanels({ dark = false }: { dark?: boolean }) {
   const c = useContent("home");
-  const panel = (w: World, label: string, line: string, image: string) => (
+  const panel = (
+    w: World,
+    label: string,
+    line: string,
+    image: string,
+    labelKey: string,
+    lineKey: string,
+  ) => (
     <Link
       to={w === "space" ? "/space" : "/culture"}
       onClick={() => setWorld(w)}
-      className="group relative block overflow-hidden rounded-2xl"
+      className="group relative block overflow-hidden rounded-2xl border border-ink-line/40"
     >
       <img
         src={img(image)}
         alt={label}
         loading="lazy"
-        className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03] md:aspect-[5/6]"
+        className="aspect-[16/10] max-h-[54svh] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
       />
       <div
-        className={`absolute inset-0 ${w === "culture" ? "bg-gradient-to-t from-pop-blue/80 to-transparent" : "bg-gradient-to-t from-ink/80 to-transparent"}`}
+        className={`absolute inset-0 ${w === "culture" ? "bg-gradient-to-t from-pop-blue/80 to-transparent" : "bg-gradient-to-t from-ink/85 to-transparent"}`}
       />
       <div
         className={`absolute inset-x-5 bottom-5 flex items-end justify-between gap-3 ${w === "culture" ? "text-pop-blue-foreground" : "text-ink-foreground"}`}
       >
         <div>
-          <p className="font-display text-3xl font-extrabold uppercase md:text-5xl">{label}</p>
-          <p className="mt-1 text-sm opacity-85">{line}</p>
+          <p
+            {...styledTextProps(c, labelKey)}
+            className="font-display text-2xl font-extrabold uppercase md:text-4xl"
+          >
+            {label}
+          </p>
+          <p {...styledTextProps(c, lineKey)} className="mt-1 text-xs opacity-85 md:text-sm">
+            {line}
+          </p>
         </div>
         <span
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${w === "culture" ? "bg-pop-orange text-foreground" : "bg-ink-foreground text-ink"}`}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${w === "culture" ? "bg-pop-orange text-foreground" : "bg-ink-foreground text-ink"}`}
         >
-          <ArrowRight className="h-5 w-5" />
+          <ArrowRight className="h-4 w-4" />
         </span>
       </div>
     </Link>
   );
   return (
-    <section className="mx-auto max-w-7xl px-4 py-12 md:px-6 md:py-20">
-      <h2 className="text-3xl font-extrabold uppercase md:text-4xl">{c.chooseTitle}</h2>
-      <p className="mt-2 max-w-xl text-sm text-muted-foreground">{c.chooseSubtitle}</p>
-      <div className="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
-        {panel("space", c.spaceLabel, c.spaceLine, c.spaceImage)}
-        {panel("culture", c.cultureLabel, c.cultureLine, c.cultureImage)}
+    <section
+      className={dark ? "bg-ink text-ink-foreground" : ""}
+    >
+      <div className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-10">
+        <h2
+          {...styledTextProps(c, "chooseTitle")}
+          className="text-3xl font-extrabold uppercase md:text-4xl"
+        >
+          {c.chooseTitle}
+        </h2>
+        <p
+          {...styledTextProps(c, "chooseSubtitle")}
+          className={`mt-2 max-w-xl text-sm ${dark ? "text-ink-muted" : "text-muted-foreground"}`}
+        >
+          {c.chooseSubtitle}
+        </p>
+        <div className="mt-6 grid gap-4 md:grid-cols-2 md:gap-6">
+          {panel("space", c.spaceLabel, c.spaceLine, c.spaceImage, "spaceLabel", "spaceLine")}
+          {panel(
+            "culture",
+            c.cultureLabel,
+            c.cultureLine,
+            c.cultureImage,
+            "cultureLabel",
+            "cultureLine",
+          )}
+        </div>
       </div>
     </section>
   );
@@ -439,8 +582,18 @@ export function StudioProjects() {
   return (
     <section id="studio-projects" className="bg-ink py-14 text-ink-foreground md:py-20">
       <div className="mx-auto max-w-7xl px-4 md:px-6">
-        <h2 className="text-3xl font-extrabold uppercase md:text-4xl">{c.projectsTitle}</h2>
-        <p className="mt-2 max-w-xl text-sm text-ink-muted">{c.projectsSubtitle}</p>
+        <h2
+          {...styledTextProps(c, "projectsTitle")}
+          className="text-3xl font-extrabold uppercase md:text-4xl"
+        >
+          {c.projectsTitle}
+        </h2>
+        <p
+          {...styledTextProps(c, "projectsSubtitle")}
+          className="mt-2 max-w-xl text-sm text-ink-muted"
+        >
+          {c.projectsSubtitle}
+        </p>
       </div>
       <div className="mt-8">
         <FullRail
@@ -461,6 +614,59 @@ export function StudioProjects() {
             </div>
           ))}
         />
+      </div>
+    </section>
+  );
+}
+
+/** Cover CTA card on the landing homepage with an interactive screen-recorded workflow preview linking to /custom. */
+export function CustomStudioSection() {
+  const c = useContent("home");
+  if (!c.customTitle && !c.customImage && !c.customVideo) return null;
+
+  return (
+    <section className="bg-ink py-12 text-ink-foreground md:py-16">
+      <div className="mx-auto max-w-7xl px-4 md:px-6">
+        <Link
+          to="/custom"
+          className="group relative block overflow-hidden rounded-2xl border border-ink-line bg-ink-soft"
+        >
+          <div className="grid items-center md:grid-cols-[1.15fr_1fr]">
+            <CustomWorkflowPreview
+              video={c.customVideo || undefined}
+              poster={c.customImage ? img(c.customImage) : undefined}
+              title={c.customTitle}
+            />
+            <div className="p-6 md:p-10 lg:p-12">
+              <p
+                {...styledTextProps(c, "customEyebrow")}
+                className="text-xs font-bold uppercase tracking-[0.25em] text-primary"
+              >
+                {c.customEyebrow || "Custom"}
+              </p>
+              <h2
+                {...styledTextProps(c, "customTitle")}
+                className="mt-3 whitespace-pre-line font-display text-3xl font-extrabold uppercase leading-[1.08] md:text-4xl"
+              >
+                {c.customTitle}
+              </h2>
+              {c.customText && (
+                <p
+                  {...styledTextProps(c, "customText")}
+                  className="mt-4 max-w-md text-sm leading-relaxed text-ink-muted"
+                >
+                  {c.customText}
+                </p>
+              )}
+              <span
+                {...styledTextProps(c, "customButton")}
+                className="mt-7 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform group-hover:translate-x-0.5"
+              >
+                {c.customButton || "Open Custom"} <ArrowRight className="h-4 w-4" />
+              </span>
+            </div>
+          </div>
+        </Link>
       </div>
     </section>
   );
@@ -500,24 +706,37 @@ const DOODLES: ReactNode[] = [
 ];
 
 /** Six making steps as hand-drawn cards; the sketch draws itself as each card comes into view. Used on home and About. */
-export function DesignProcess() {
+export function DesignProcess({ dark = false }: { dark?: boolean }) {
   const c = useContent("home");
   return (
-    <section className="py-14 md:py-20">
+    <section className={`py-14 md:py-20 ${dark ? "bg-ink text-ink-foreground" : ""}`}>
       <div className="mx-auto max-w-7xl px-4 md:px-6">
-        <h2 className="text-3xl font-extrabold uppercase md:text-4xl">{c.processTitle}</h2>
-        <p className="mt-2 max-w-xl text-sm text-muted-foreground">{c.processSubtitle}</p>
+        <h2
+          {...styledTextProps(c, "processTitle")}
+          className="text-3xl font-extrabold uppercase md:text-4xl"
+        >
+          {c.processTitle}
+        </h2>
+        <p
+          {...styledTextProps(c, "processSubtitle")}
+          className={`mt-2 max-w-xl text-sm ${dark ? "text-ink-muted" : "text-muted-foreground"}`}
+        >
+          {c.processSubtitle}
+        </p>
       </div>
       <div className="mt-8">
         <FullRail
           inset
+          dark={dark}
           label={c.processTitle}
           items={c.process.map((s, n) => (on: boolean) => (
-            <article className="mx-1 grid items-center gap-6 rounded-2xl border-2 border-dashed border-foreground/30 bg-card p-6 md:grid-cols-[1fr_1.2fr] md:p-10">
+            <article
+              className={`mx-1 grid items-center gap-6 rounded-2xl border-2 border-dashed p-6 md:grid-cols-[1fr_1.2fr] md:p-10 ${dark ? "border-ink-line bg-ink-soft text-ink-foreground" : "border-foreground/30 bg-card"}`}
+            >
               <svg
                 viewBox="0 0 200 140"
                 data-on={on}
-                className="doodle h-44 w-full fill-none stroke-foreground md:h-60"
+                className={`doodle h-44 w-full fill-none md:h-60 ${dark ? "stroke-ink-foreground" : "stroke-foreground"}`}
                 strokeWidth={2.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -535,7 +754,9 @@ export function DesignProcess() {
                 >
                   {s.name}
                 </p>
-                <p className="mt-2 text-muted-foreground">{s.text}</p>
+                <p className={`mt-2 ${dark ? "text-ink-muted" : "text-muted-foreground"}`}>
+                  {s.text}
+                </p>
                 {s.scale && (
                   <p className="mt-4 inline-block -rotate-1 border-b-2 border-primary pb-0.5 text-sm">
                     {s.scale}
@@ -558,6 +779,9 @@ export function WorldShowcase({
   culture,
   spaceLabel = "space",
   cultureLabel = "culture",
+  dark = false,
+  titleStyle,
+  subtitleStyle,
 }: {
   title: string;
   subtitle?: string;
@@ -565,6 +789,9 @@ export function WorldShowcase({
   culture: string;
   spaceLabel?: string;
   cultureLabel?: string;
+  dark?: boolean;
+  titleStyle?: CSSProperties | undefined;
+  subtitleStyle?: CSSProperties | undefined;
 }) {
   const slide = (src: string, w: World, tag: string) => () => (
     <div className="relative">
@@ -582,11 +809,23 @@ export function WorldShowcase({
     </div>
   );
   return (
-    <section className="py-14 md:py-20">
-      <h2 className="mx-auto max-w-xl px-4 text-center text-3xl font-bold md:text-4xl">{title}</h2>
-      {subtitle && <p className="mt-2 text-center text-sm text-muted-foreground">{subtitle}</p>}
+    <section className={`py-14 md:py-20 ${dark ? "bg-ink text-ink-foreground" : ""}`}>
+      <div className="mx-auto max-w-7xl px-4 md:px-6">
+        <h2 style={titleStyle} className="max-w-xl text-left text-3xl font-bold md:text-4xl">
+          {title}
+        </h2>
+        {subtitle && (
+          <p
+            style={subtitleStyle}
+            className={`mt-2 max-w-xl text-left text-sm ${dark ? "text-ink-muted" : "text-muted-foreground"}`}
+          >
+            {subtitle}
+          </p>
+        )}
+      </div>
       <div className="mt-8">
         <FullRail
+          dark={dark}
           label={title}
           items={[slide(space, "space", spaceLabel), slide(culture, "culture", cultureLabel)]}
         />

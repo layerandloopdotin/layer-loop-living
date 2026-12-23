@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes, CreditCard, Heart, LogOut, MapPin, Package, Star, User } from "lucide-react";
 import { Page } from "@/components/site";
 import { supabase } from "@/integrations/supabase/client";
+import { signOutFirebase } from "@/lib/firebase";
 import { avatarRef } from "@/lib/account";
 import { img } from "@/lib/media";
 import { profileQuery, useAvatarUrl } from "@/lib/use-account";
@@ -32,6 +33,7 @@ export function useSignOut() {
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
+    await signOutFirebase().catch(() => {});
     navigate({ to: "/signin", replace: true });
   };
 }

@@ -51,22 +51,53 @@ function Cart() {
         ) : (
           <div className="grid gap-12 md:grid-cols-[1.6fr_1fr]">
             <ul className="divide-y divide-border border-y border-border">
-              {lines.map(({ slug, qty, p, variant, engraving }) => (
-                <li key={slug + (variant ?? "") + (engraving ? describeEngraving(engraving) : "")} className="flex items-center gap-5 py-5">
-                  <Link to="/product/$slug" params={{ slug }} className="shrink-0"><img src={p.image} alt={p.name} className="h-24 w-24 rounded-lg object-cover" /></Link>
+              {lines.map(({ slug, qty, p, colour, variant, engraving }) => (
+                <li
+                  key={slug + (colour ?? "") + (variant ?? "") + (engraving ? describeEngraving(engraving) : "")}
+                  className="flex items-center gap-5 py-5"
+                >
+                  <Link to="/product/$slug" params={{ slug }} className="shrink-0">
+                    <img src={p.image} alt={p.name} className="h-24 w-24 rounded-lg object-cover" />
+                  </Link>
                   <div className="flex-1">
                     <p className="font-display font-semibold">{p.name}</p>
                     <p className="text-xs text-muted-foreground">{p.note}</p>
-                    {variant && <p className="mt-1 text-xs">{variant}</p>}
+                    {(colour || variant) && (
+                      <p className="mt-1 text-xs">
+                        {[colour && `Colour: ${colour}`, variant && `Option: ${variant}`]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    )}
                     {engraving && <p className="mt-1 text-xs text-muted-foreground">{describeEngraving(engraving)}</p>}
                     <div className="mt-3 inline-flex items-center rounded-full border border-border">
-                      <button aria-label="Decrease" onClick={() => shop.setQty(slug, qty - 1, variant, engraving)} className="p-2"><Minus className="h-3.5 w-3.5" /></button>
+                      <button
+                        aria-label="Decrease"
+                        onClick={() => shop.setQty(slug, qty - 1, variant, engraving, colour)}
+                        className="p-2"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
                       <span className="w-6 text-center text-sm">{qty}</span>
-                      <button aria-label="Increase" onClick={() => shop.setQty(slug, qty + 1, variant, engraving)} className="p-2"><Plus className="h-3.5 w-3.5" /></button>
+                      <button
+                        aria-label="Increase"
+                        onClick={() => shop.setQty(slug, qty + 1, variant, engraving, colour)}
+                        className="p-2"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-                  <span className="font-display font-semibold">{formatPrice(unitPrice(p, variant, engraving) * qty)}</span>
-                  <button aria-label={`Remove ${p.name}`} onClick={() => shop.setQty(slug, 0, variant, engraving)} className="p-2 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+                  <span className="font-display font-semibold">
+                    {formatPrice(unitPrice(p, variant, engraving) * qty)}
+                  </span>
+                  <button
+                    aria-label={`Remove ${p.name}`}
+                    onClick={() => shop.setQty(slug, 0, variant, engraving, colour)}
+                    className="p-2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -85,12 +116,12 @@ function Cart() {
                 <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(t.subtotal)}</span></div>
                 {t.discount > 0 && <div className="flex justify-between text-primary"><span>Discount ({coupon})</span><span>− {formatPrice(t.discount)}</span></div>}
                 <div className="flex justify-between"><span>Shipping</span><span>{t.shipping === 0 ? "Free" : formatPrice(t.shipping)}</span></div>
-                <p className="text-xs text-muted-foreground">{t.shipping === 0 ? "You've unlocked free delivery." : `Add ${formatPrice(FREE_SHIPPING_FROM - t.subtotal)} more for free delivery.`} Delivery in 1–7 days depending on PIN code.</p>
+                <p className="text-xs text-muted-foreground">{t.shipping === 0 ? "You've unlocked free delivery." : `Add ${formatPrice(FREE_SHIPPING_FROM - t.subtotal)} more for free delivery.`}</p>
               </div>
               <div className="mt-5 flex justify-between border-t border-border pt-5 font-display text-lg font-semibold"><span>Total</span><span>{formatPrice(t.total)}</span></div>
               <p className="mt-1 text-xs text-muted-foreground">Inclusive of all taxes</p>
               <Link to="/checkout" search={coupon ? { coupon } : {}} className="mt-6 block w-full rounded-full bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground">Checkout</Link>
-              <p className="mt-3 text-center text-xs text-muted-foreground">Cards, UPI, net banking &amp; wallets</p>
+              <p className="mt-3 text-center text-xs text-muted-foreground">UPI, cards, net banking, wallets &amp; Cash on delivery (COD)</p>
             </aside>
           </div>
         )}

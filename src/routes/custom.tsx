@@ -12,6 +12,7 @@ import {
 } from "@/lib/custom";
 import { formatPrice } from "@/lib/currency";
 import { img } from "@/lib/media";
+import { styledTextProps } from "@/lib/cms-typography";
 import { useContent, useSite, waHref } from "@/lib/site";
 import { Button } from "@/components/ui/button";
 import { Page } from "@/components/site";
@@ -137,7 +138,7 @@ function Custom() {
             <h2 className="mt-3 font-display text-4xl font-bold md:text-5xl">{c.sandboxTitle}</h2>
             <p className="mt-3 max-w-xl text-ink-muted">{c.sandboxText}</p>
           </Reveal>
-          <Sandbox design={design} setDesign={setDesign} rates={rates} note={c.sandboxNote} sendLabel={c.sendLabel}
+          <Sandbox design={design} setDesign={setDesign} rates={rates} note={c.sandboxNote} disclaimer={c.sandboxDisclaimer} sendLabel={c.sendLabel}
             onSend={() => { setSentDesign(design); go("brief"); toast.success("Design attached to your brief"); }}
             actions={<DesignActions design={design} rates={rates} summary={designSummary(design, rates)} loadedId={designId} />} />
         </div>
@@ -183,7 +184,7 @@ function Custom() {
             <h2 className="mt-3 font-display text-4xl font-bold md:text-5xl">{c.briefTitle}</h2>
             <p className="mt-3 text-muted-foreground">{c.briefText}</p>
           </Reveal>
-          <Brief design={sentDesign} clearDesign={() => setSentDesign(null)} rates={rates} submitLabel={c.submitLabel} thankYou={c.thankYou} />
+          <Brief design={sentDesign} clearDesign={() => setSentDesign(null)} rates={rates} disclaimer={c.briefDisclaimer} submitLabel={c.submitLabel} thankYou={c.thankYou} />
           <a href={waHref(st.whatsapp, "Hi Layer & Loop, I have a custom idea…")} target="_blank" rel="noreferrer" className="mt-6 inline-block text-sm underline underline-offset-4">{c.whatsappLabel}</a>
         </div>
       </section>
@@ -422,7 +423,7 @@ const TABS = [
   { id: "engrave", label: "Engrave" },
 ] as const;
 
-function Sandbox({ design: d, setDesign, rates, note, actions }: { design: Design; setDesign: (d: Design) => void; rates: Rates; note: string; sendLabel: string; onSend: () => void; actions?: ReactNode }) {
+function Sandbox({ design: d, setDesign, rates, note, disclaimer, actions }: { design: Design; setDesign: (d: Design) => void; rates: Rates; note: string; disclaimer?: string; sendLabel: string; onSend: () => void; actions?: ReactNode }) {
   const set = (p: Partial<Design>) => setDesign({ ...d, ...p });
   const c = useContent("custom");
   const [lampPart, setLampPart] = useState<"base" | "shade">("base");
@@ -580,6 +581,11 @@ function Sandbox({ design: d, setDesign, rates, note, actions }: { design: Desig
           </dl>
           {actions}
           <p className="mt-2 text-[10px] opacity-60">{note}</p>
+          {disclaimer && (
+            <p {...styledTextProps(c, "sandboxDisclaimer")} className="mt-1.5 text-[11px] leading-relaxed opacity-75">
+              {disclaimer}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -691,7 +697,8 @@ function designSummary(d: Design, rates: Rates) {
   return `${FORMS.find((f) => f.id === d.form)!.label} · ${s.totalHeight}×${s.width} cm · fuzzy ${Math.round(d.fuzzy * 100)}% · ${d.layers} vertical / ${d.hRibs} horizontal ribs · twist ${d.twist}° · taper ${d.taper} · ${d.color}${d.light ? ` · light ${d.warm ? "warm" : "soft"}` : ""}${d.waterproof ? " · waterproof" : ""}${shape}${d.engraving?.text.trim() ? ` · engrave “${d.engraving.text.trim()}”${d.engraving.remarks?.trim() ? ` (${d.engraving.remarks.trim()})` : d.engraving.font ? ` (${d.engraving.font})` : ""}` : ""} · est. ₹${s.low}–${s.high}`;
 }
 
-function Brief({ design, clearDesign, rates, submitLabel, thankYou }: { design: Design | null; clearDesign: () => void; rates: Rates; submitLabel: string; thankYou: string }) {
+function Brief({ design, clearDesign, rates, disclaimer, submitLabel, thankYou }: { design: Design | null; clearDesign: () => void; rates: Rates; disclaimer?: string; submitLabel: string; thankYou: string }) {
+  const c = useContent("custom");
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<File[]>([]);
@@ -807,7 +814,13 @@ function Brief({ design, clearDesign, rates, submitLabel, thankYou }: { design: 
         <label className={lbl}>Delivery PIN code<input name="pincode" inputMode="numeric" maxLength={6} className={field} />{err("pincode")}</label>
       </div>
 
-      <div className="mt-8 flex items-center justify-between">
+      {disclaimer && (
+        <p {...styledTextProps(c, "briefDisclaimer")} className="mt-6 border-t border-border/60 pt-4 text-xs leading-relaxed text-muted-foreground">
+          {disclaimer}
+        </p>
+      )}
+
+      <div className="mt-6 flex items-center justify-between">
         {step > 0 ? <button type="button" onClick={() => setStep(step - 1)} className="text-sm underline underline-offset-4">Back</button> : <span />}
         {step < 2
           ? <button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-semibold text-background">Next <ArrowRight className="h-4 w-4" /></button>

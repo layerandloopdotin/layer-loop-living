@@ -34,7 +34,8 @@ import { ProductGallery } from "@/components/product-gallery";
 import { cultureFiltersForProduct, galleryFor, unitPrice, type Variant } from "@/lib/catalog";
 import { formatPrice } from "@/lib/currency";
 import { shop, useShop } from "@/lib/shop";
-import { checkPincode, type DeliveryResult } from "@/lib/delivery";
+import { checkPincode, normalizeIndianPincode, type DeliveryResult } from "@/lib/delivery";
+import { classifyDeliveryPincode } from "@/lib/delivery.functions";
 import { siteQuery, useSite } from "@/lib/site";
 
 export const Route = createFileRoute("/product/$slug")({
@@ -164,6 +165,7 @@ function ReviewsSection({ slug }: { slug: string }) {
                 {new Date(r.created_at).toLocaleDateString("en-IN", {
                   month: "short",
                   year: "numeric",
+                  timeZone: "UTC",
                 })}
               </span>
             </div>
@@ -372,6 +374,32 @@ function ProductDetail() {
 
   const [pin, setPin] = useState("");
   const [delivery, setDelivery] = useState<DeliveryResult | null>(null);
+  const [checkingPin, setCheckingPin] = useState(false);
+  const pinCache = useRef(new Map<string, DeliveryResult>());
+
+  const handleCheckPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validPin = normalizeIndianPincode(pin);
+    if (!validPin) {
+      setDelivery(checkPincode(pin));
+      return;
+    }
+    const cached = pinCache.current.get(validPin);
+    if (cached) {
+      setDelivery(cached);
+      return;
+    }
+    setCheckingPin(true);
+    try {
+      const res = await classifyDeliveryPincode({ data: { pincode: validPin } });
+      if (res.ok) pinCache.current.set(validPin, res);
+      setDelivery(res);
+    } catch {
+      setDelivery({ ok: false, message: "Couldn't check delivery right now — please try again." });
+    } finally {
+      setCheckingPin(false);
+    }
+  };
 
   const [engrave, setEngrave] = useState(false);
   const [eng, setEng] = useState<Engraving>({ text: "", remarks: "" });
@@ -387,7 +415,13 @@ function ProductDetail() {
       }
       setEngErr(null);
     }
-    shop.add(slug, qty, variant, chosen ? { ...chosen, text: chosen.text.trim() } : undefined);
+    shop.add(
+      slug,
+      qty,
+      variant,
+      chosen ? { ...chosen, text: chosen.text.trim() } : undefined,
+      colour || undefined,
+    );
     setAdded(true);
     setTimeout(() => setAdded(false), 1800);
   };
@@ -648,7 +682,21 @@ function ProductDetail() {
           </div>
           <button
             onClick={() => {
-              shop.add(slug, qty, variant);
+              if (chosen) {
+                const r = engravingSchema(p.engraving).safeParse(chosen);
+                if (!r.success) {
+                  setEngErr(r.error.issues[0]?.message ?? "Check the engraving");
+                  return;
+                }
+                setEngErr(null);
+              }
+              shop.add(
+                slug,
+                qty,
+                variant,
+                chosen ? { ...chosen, text: chosen.text.trim() } : undefined,
+                colour || undefined,
+              );
               navigate({ to: "/cart" });
             }}
             className="mt-3 w-full rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground"
@@ -657,10 +705,7 @@ function ProductDetail() {
           </button>
 
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setDelivery(checkPincode(pin));
-            }}
+            onSubmit={handleCheckPin}
             className="mt-8 rounded-xl bg-card p-5"
           >
             <p className="flex items-center gap-2 text-sm font-semibold">
@@ -675,14 +720,23 @@ function ProductDetail() {
                 aria-label="PIN code"
                 className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
               />
-              <button className="rounded-md border border-foreground px-4 text-sm font-medium">
-                Check
+              <button
+                disabled={checkingPin}
+                className="rounded-md border border-foreground px-4 text-sm font-medium disabled:opacity-50"
+              >
+                {checkingPin ? "Checking…" : "Check"}
               </button>
             </div>
-            {delivery && (
-              <p className={`mt-2 text-xs ${delivery.ok ? "text-foreground" : "text-destructive"}`}>
-                {delivery.message}
+            {checkingPin ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Checking delivery estimate…
               </p>
+            ) : (
+              delivery && (
+                <p className={`mt-2 text-xs ${delivery.ok ? "text-foreground" : "text-destructive"}`}>
+                  {delivery.message}
+                </p>
+              )
             )}
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">

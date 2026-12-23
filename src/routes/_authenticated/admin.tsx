@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ExternalLink,
@@ -21,6 +21,12 @@ import {
   Tags,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { FloatingCountBadge } from "@/components/site";
+import { clearLocalAdminSession } from "@/lib/admin-auth";
+import { verifyGoogleAdminSession } from "@/lib/admin-login.functions";
+import type { AdminNotificationRecord } from "@/lib/account";
+import { signOutFirebase, subscribeAdminNotificationsFromFirestore } from "@/lib/firebase";
+import { listAdminNotifications } from "@/lib/orders.functions";
 import { sections, type ContentKey } from "@/lib/cms-schema";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -57,7 +63,7 @@ const activeCls = "!bg-ink-soft !text-ink-foreground";
 const active = { className: activeCls };
 
 function AdminLayout() {
-  const { user } = Route.useRouteContext();
+  const { user, authSource } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useRouterState({ select: (s) => s.location });
@@ -65,18 +71,27 @@ function AdminLayout() {
   const isCultureProducts = isProductsRoute && location.searchStr.includes("world=culture");
   const isSpaceProducts = isProductsRoute && !isCultureProducts;
   const role = useQuery({
-    queryKey: ["is-admin", user.id],
+    queryKey: ["is-admin", user.id, authSource],
     queryFn: async () => {
+      if (authSource === "local-admin") return true;
+      if (authSource === "firebase") {
+        const res = await verifyGoogleAdminSession();
+        return res.authorized;
+      }
       const { data, error } = await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" });
       if (error) throw error;
-      return data;
+      if (data) return true;
+      const fallback = await verifyGoogleAdminSession().catch(() => ({ authorized: false }));
+      return fallback.authorized;
     },
   });
 
   const signOut = async () => {
     await qc.cancelQueries();
     qc.clear();
+    clearLocalAdminSession();
     await supabase.auth.signOut();
+    await signOutFirebase().catch(() => {});
     navigate({ to: "/auth", replace: true });
   };
 
@@ -217,17 +232,40 @@ function AdminLayout() {
 
 function AlertsLink() {
   const qc = useQueryClient();
-  const unread = useQuery({
-    queryKey: ["admin-unread"],
-    queryFn: async () =>
-      (
-        await supabase
+  const seenIds = useRef<Set<string> | null>(null);
+  const [fsAlerts, setFsAlerts] = useState<AdminNotificationRecord[]>([]);
+
+  const serverAlerts = useQuery({
+    queryKey: ["admin-notifications"],
+    refetchInterval: 10_000,
+    queryFn: async () => {
+      const [srv, sb] = await Promise.all([
+        listAdminNotifications().catch(() => ({
+          notifications: [] as AdminNotificationRecord[],
+          unreadCount: 0,
+        })),
+        supabase
           .from("admin_notifications")
-          .select("id", { count: "exact", head: true })
-          .is("read_at", null)
-      ).count ?? 0,
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50)
+          .then(
+            (r) => (r.data ?? []) as AdminNotificationRecord[],
+            () => [] as AdminNotificationRecord[],
+          ),
+      ]);
+      const map = new Map<string, AdminNotificationRecord>();
+      for (const n of [...srv.notifications, ...sb]) {
+        map.set(n.id, n);
+      }
+      return Array.from(map.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
   });
+
   useEffect(() => {
+    const unsub = subscribeAdminNotificationsFromFirestore((rows) => {
+      setFsAlerts(rows);
+    });
     const channel = supabase
       .channel(`admin-alerts-${Math.random().toString(36).slice(2)}`)
       .on(
@@ -235,7 +273,6 @@ function AlertsLink() {
         { event: "INSERT", schema: "public", table: "admin_notifications" },
         (payload) => {
           toast.success(String((payload.new as { title?: string }).title ?? "New order"));
-          qc.invalidateQueries({ queryKey: ["admin-unread"] });
           qc.invalidateQueries({ queryKey: ["admin-notifications"] });
           qc.invalidateQueries({ queryKey: ["admin-orders"] });
           qc.invalidateQueries({ queryKey: ["admin-requests"] });
@@ -243,17 +280,45 @@ function AlertsLink() {
       )
       .subscribe();
     return () => {
+      unsub();
       supabase.removeChannel(channel);
     };
   }, [qc]);
+
+  const merged = (() => {
+    const map = new Map<string, AdminNotificationRecord>();
+    for (const n of [...(serverAlerts.data ?? []), ...fsAlerts]) {
+      const key = n.order_number ? `order:${n.order_number}` : n.id;
+      if (!map.has(key)) map.set(key, n);
+    }
+    return Array.from(map.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  })();
+
+  useEffect(() => {
+    if (!serverAlerts.data && fsAlerts.length === 0) return;
+    if (seenIds.current === null) {
+      seenIds.current = new Set(merged.map((n) => n.id));
+      return;
+    }
+    const fresh = merged.filter((n) => !n.read_at && !seenIds.current!.has(n.id));
+    for (const n of fresh) {
+      seenIds.current.add(n.id);
+      toast.success(n.title);
+    }
+    if (fresh.length > 0) {
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    }
+  }, [merged, serverAlerts.data, fsAlerts.length, qc]);
+
+  const unreadCount = merged.filter((n) => !n.read_at).length;
+
   return (
     <Link to="/admin/alerts" className={item} activeProps={active}>
-      <Bell className="h-4 w-4" /> Alerts
-      {!!unread.data && (
-        <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
-          {unread.data}
-        </span>
-      )}
+      <span className="relative inline-flex">
+        <Bell className="h-4 w-4" />
+        <FloatingCountBadge count={unreadCount} className="-right-2 -top-1.5" />
+      </span>{" "}
+      Alerts
     </Link>
   );
 }

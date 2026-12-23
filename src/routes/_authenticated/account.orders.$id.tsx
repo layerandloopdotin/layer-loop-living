@@ -4,30 +4,48 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, Download, ExternalLink, Printer, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice } from "@/lib/currency";
-import { STATUS_LABEL, STEPS, stepIndex, statusChip, type OrderItem } from "@/lib/account";
+import { STATUS_LABEL, STEPS, stepIndex, statusChip, type OrderAddress, type OrderItem } from "@/lib/account";
+import { fetchMyOrdersFromFirestore } from "@/lib/firebase";
+import { getCustomerOrder } from "@/lib/orders.functions";
 import { getOrderTracking } from "@/lib/shiprocket.functions";
 
 export const Route = createFileRoute("/_authenticated/account/orders/$id")({ component: OrderPage });
 
-type Addr = { name?: string; phone?: string; line1?: string; line2?: string; city?: string; state?: string; pin?: string };
+type Addr = Partial<OrderAddress>;
 const fmt = (d: string) => new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
 function OrderPage() {
   const { id } = Route.useParams();
   const track = useServerFn(getOrderTracking);
-  const q = useQuery({ queryKey: ["order", id], queryFn: async () => {
-    const { data, error } = await supabase.from("orders").select("*, order_events(status, note, created_at)").eq("id", id).maybeSingle();
-    if (error) throw error; return data;
-  } });
+  const q = useQuery({
+    queryKey: ["order", id],
+    queryFn: async () => {
+      const srv = await getCustomerOrder({ data: { id } }).catch(() => null);
+      if (srv) return srv;
+      const fsList = await fetchMyOrdersFromFirestore().catch(() => []);
+      const fsMatch = fsList.find((o) => o.id === id);
+      if (fsMatch) return fsMatch;
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*, order_events(status, note, created_at)")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
   const t = useQuery({ queryKey: ["tracking", id], enabled: !!q.data?.awb, refetchInterval: 5 * 60_000, queryFn: () => track({ data: { orderId: id } }) });
 
   if (q.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const o = q.data;
   if (!o) return <p className="text-sm">Order not found. <Link to="/account/orders" className="underline">Back to orders</Link></p>;
   const items = o.items as OrderItem[];
-  const addr = (o.address ?? {}) as Addr;
+  const rawAddr = (o.address ?? {}) as Record<string, unknown>;
+  const addr = ((rawAddr["shipping"] as Addr | undefined) ?? rawAddr) as Addr;
+  const billingAddr = ((rawAddr["billing"] as Addr | undefined) ??
+    ("billing_address" in o ? (o.billing_address as Addr | null) : null)) as Addr | null;
   const step = stepIndex(o.status);
-  const events = [...(o.order_events ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const events = [...(("order_events" in o && Array.isArray(o.order_events) ? o.order_events : []))].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const when = (s: string) => events.find((e) => e.status === s)?.created_at;
 
   return (
@@ -78,7 +96,18 @@ function OrderPage() {
           {items.map((it, i) => (
             <li key={i} className="flex items-center gap-4 py-4">
               {it.image ? <img src={it.image} alt="" className="h-16 w-16 rounded-lg object-cover" /> : <span className="h-16 w-16 rounded-lg bg-muted" />}
-              <div className="flex-1 text-sm"><p className="font-semibold">{it.name}</p>{it.variant && <p className="text-xs text-muted-foreground">{it.variant}</p>}<p className="text-xs text-muted-foreground">Qty {it.qty}</p></div>
+              <div className="flex-1 text-sm">
+                <p className="font-semibold">{it.name}</p>
+                {(it.colour || it.variant) && (
+                  <p className="text-xs text-muted-foreground">
+                    {[it.colour && `Colour: ${it.colour}`, it.variant].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                {it.engraving?.text && (
+                  <p className="text-xs text-muted-foreground">Engraving: “{it.engraving.text}”</p>
+                )}
+                <p className="text-xs text-muted-foreground">Qty {it.qty}</p>
+              </div>
               <p className="text-sm">{formatPrice(it.price * it.qty)}</p>
             </li>
           ))}
@@ -91,7 +120,20 @@ function OrderPage() {
             <div className="flex justify-between border-t border-border pt-2 font-semibold"><dt>Total</dt><dd>{formatPrice(Number(o.total))}</dd></div>
             {o.payment_label && <p className="pt-2 text-xs text-muted-foreground">Paid with {o.payment_label}</p>}
           </dl>
-          {addr.line1 && <div className="rounded-xl border border-border p-5"><p className="text-xs uppercase tracking-widest text-muted-foreground">Delivering to</p><p className="mt-2">{addr.name} · {addr.phone}</p><p className="text-muted-foreground">{addr.line1}{addr.line2 ? `, ${addr.line2}` : ""}, {addr.city}, {addr.state} {addr.pin}</p></div>}
+          {addr.line1 && (
+            <div className="rounded-xl border border-border p-5">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Shipping address</p>
+              <p className="mt-2">{addr.name} · {addr.phone}</p>
+              <p className="text-muted-foreground">{addr.line1}{addr.line2 ? `, ${addr.line2}` : ""}, {addr.city}, {addr.state} {addr.pin}</p>
+            </div>
+          )}
+          {billingAddr?.line1 && (
+            <div className="rounded-xl border border-border p-5">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground">Billing address</p>
+              <p className="mt-2">{billingAddr.name} · {billingAddr.phone}</p>
+              <p className="text-muted-foreground">{billingAddr.line1}{billingAddr.line2 ? `, ${billingAddr.line2}` : ""}, {billingAddr.city}, {billingAddr.state} {billingAddr.pin}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

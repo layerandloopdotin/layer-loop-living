@@ -2,6 +2,8 @@
 // default content (what the site shows until something is saved).
 // Browser-safe: no server or database imports.
 
+import type { TextStyleMap } from "@/lib/cms-typography";
+
 export type Field =
   | {
       k: string;
@@ -17,9 +19,18 @@ export type Field =
       help?: string;
     }
   | { k: string; label: string; t: "images" | "strings"; help?: string }
+  | { k: string; label: string; t: "categoryImages"; world: "space" | "culture"; help?: string }
   | { k: string; label: string; t: "list"; of: Field[]; item: string; help?: string };
 
 export type Group = { title: string; fields: Field[] };
+
+export const SPEED_OPTIONS = [
+  { value: "24", label: "Extra slow (24 px/s)" },
+  { value: "36", label: "Slow — matched (36 px/s)" },
+  { value: "48", label: "Calm (48 px/s)" },
+  { value: "64", label: "Medium (64 px/s)" },
+  { value: "85", label: "Brisk (85 px/s)" },
+];
 
 export const LINK_TARGETS = [
   { value: "/", label: "Home" },
@@ -66,6 +77,7 @@ const settings = {
     { label: "Pinterest", url: "https://pinterest.com/layerandloop" },
     { label: "LinkedIn", url: "https://linkedin.com/company/layerandloop" },
   ],
+  styles: {} as TextStyleMap,
 };
 
 const home = {
@@ -82,8 +94,23 @@ const home = {
   philosophyTitle: "Our Philosophy",
   philosophyText:
     "Every piece is thoughtfully crafted to balance atmosphere, material, and form — bringing quiet elegance into everyday living.",
-  editButton: "Enter Collection",
+  editButton: "Best Sellers",
   marquee: "Designed to be lived with ✦",
+  marqueeSpeed: "36",
+  customEyebrow: "Custom",
+  customTitle: "Design your own object.\nPrinted to order.",
+  customText:
+    "Configure bespoke lamps, vases and sculptural forms in our 3D studio, or send us a sketch and we'll print it layer by layer.",
+  customImage: "asset:custom-hero.jpg",
+  customVideo: "",
+  customReel: [
+    "asset:custom-hero.jpg",
+    "asset:custom-print.jpg",
+    "asset:custom-sketch.jpg",
+    "asset:craft.jpg",
+    "asset:stack-2.jpg",
+  ],
+  customButton: "Open Custom",
   categoryTitle: "Shop by Category",
   categorySubtitle: "Find the piece that fits your space",
   categoryButton: "Browse All Collections",
@@ -191,6 +218,7 @@ const home = {
   cultureShowcase: "asset:world-culture.jpg",
   spaceSetups: ["asset:living.jpg", "asset:study.jpg", "asset:world-space.jpg"],
   cultureSetups: ["asset:world-culture.jpg", "asset:c-puffer.jpg", "asset:c-figurine.jpg"],
+  styles: {} as TextStyleMap,
 };
 
 const space = {
@@ -201,18 +229,20 @@ const space = {
   ctaLabel: "Shop Space",
   editTitle: "The Space edit",
   editSubtitle: "Feature collection",
-  editButton: "Enter Collection",
+  editButton: "Best Sellers",
   philosophyTitle: "Our Philosophy",
   philosophyText:
     "Every piece is thoughtfully crafted to balance atmosphere, material, and form — bringing quiet elegance into everyday living.",
   marquee: "Designed to be lived with ✦",
-  categoriesTitle: "Shop Space",
+  marqueeSpeed: "36",
+  categoriesTitle: "Shop by Category",
   categoriesSubtitle: "Find the piece that fits your space",
   categoriesButton: "Browse All Collections",
   setupsTitle: "Rooms with Space",
   setups: ["asset:living.jpg", "asset:study.jpg", "asset:world-space.jpg"],
   livingTitle: "Objects That Shape Everyday Living",
   livingImage: "asset:living.jpg",
+  styles: {} as TextStyleMap,
 };
 
 const culture = {
@@ -222,15 +252,21 @@ const culture = {
   image: "asset:world-culture.jpg",
   ctaLabel: "Shop all Culture",
   ticker: "New drops ✦ Collect them all ✦ Printed in our studio ✦",
+  tickerSpeed: "36",
   dropsTitle: "Drops",
+  dropsSubtitle: "Limited edition studio runs",
   dropsTag: "Limited",
-  dropsButton: "See everything",
-  categoriesTitle: "Shop Culture",
+  philosophyTitle: "Our Philosophy",
+  philosophyText:
+    "Every piece combines bold colour, sculptural wit, and tactile form — playful studio drops crafted to brighten desks and shelves.",
+  dropsButton: "Best Sellers",
+  categoriesTitle: "Shop by Category",
   categoriesButton: "Shop all",
   setupsTitle: "Setups with Culture",
   setups: ["asset:world-culture.jpg", "asset:c-tirestack.jpg", "asset:c-puffer.jpg"],
   livingTitle: "Objects That Shape Everyday Culture",
   showcase: "asset:world-culture.jpg",
+  styles: {} as TextStyleMap,
 };
 
 const catalogSpace = {
@@ -243,6 +279,7 @@ const catalogSpace = {
   featuredLabel: "Featured Collection",
   spaceLabel: "Filter by Space",
   emptyText: "No Space objects match these filters.",
+  styles: {} as TextStyleMap,
 };
 
 const catalogCulture = {
@@ -257,6 +294,7 @@ const catalogCulture = {
   dropsOnlyLabel: "Limited Drops only",
   madeForLabel: "Fits right into",
   emptyText: "No Culture objects match these filters.",
+  styles: {} as TextStyleMap,
 };
 
 const catalog = {
@@ -291,6 +329,7 @@ const catalog = {
     "Cash on delivery (COD)",
   ],
   backLabel: "← Back to All Objects",
+  styles: {} as TextStyleMap,
 };
 
 const about = {
@@ -360,6 +399,7 @@ const about = {
     "asset:store-5.jpg",
     "asset:store-3.jpg",
   ],
+  styles: {} as TextStyleMap,
 };
 
 const trade = {
@@ -412,6 +452,7 @@ const trade = {
   quantities: ["Under 50", "50–200", "200–1000", "1000+"],
   submitLabel: "Request a Catalogue",
   thankYou: "Thank you — your catalogue request is in. We'll be in touch within 2 business days.",
+  styles: {} as TextStyleMap,
 };
 
 const contact = {
@@ -437,6 +478,7 @@ const contact = {
   careersNote: "Every note is read by a person. Expect a reply within a week.",
   submitLabel: "Send your application",
   thankYou: "Thank you — your note is with us. We'll come back to you within a week.",
+  styles: {} as TextStyleMap,
 };
 
 const instagram = {
@@ -457,6 +499,7 @@ const instagram = {
     "asset:tile-collectibles.jpg",
     "asset:p-pendant.jpg",
   ],
+  styles: {} as TextStyleMap,
 };
 
 const terms = {
@@ -493,6 +536,7 @@ const terms = {
     },
   ],
   footer: "Last updated: October 2026. Questions? Write to hello@layerandloop.in.",
+  styles: {} as TextStyleMap,
 };
 
 const returns = {
@@ -528,6 +572,7 @@ const returns = {
     },
   ],
   footer: "Last updated: October 2026. Questions? Write to hello@layerandloop.in.",
+  styles: {} as TextStyleMap,
 };
 
 const custom = {
@@ -567,6 +612,8 @@ const custom = {
     "Drag the sliders and spin the model. Fuzzy skin is the soft, matte texture our printers give the surface.",
   sandboxNote:
     "Estimates are a guide only — we confirm the final price after reviewing your design.",
+  sandboxDisclaimer:
+    "3D models and profiles shown here are indicative previews to help shape your concept; final handcrafted prints may vary slightly in finish, surface texture, and exact dimensions.",
   engravingProofNote:
     "Once the studio accepts your request and shares the final quote, we'll show your engraved words on your exact custom design for approval before making it.",
   lampBaseLabel: "Build base",
@@ -614,10 +661,13 @@ const custom = {
   briefEyebrow: "Custom brief",
   briefTitle: "Tell us what you'd like made.",
   briefText: "A few quick steps. Attach sketches, photos or 3D files if you have them.",
+  briefDisclaimer:
+    "Submitted dimensions, colours, and reference files serve as a creative starting point — final proportions, shade matching, and structural details may adjust slightly for printability and finish.",
   submitLabel: "Send to the studio",
   thankYou:
     "It's on our workbench. We'll reply within 2 business days with ideas, a render and a quote.",
   whatsappLabel: "Rather talk it through? WhatsApp us",
+  styles: {} as TextStyleMap,
 };
 
 export const defaults = {
@@ -863,7 +913,44 @@ export const sections: Record<ContentKey, { title: string; description: string; 
             },
           ],
         },
-        { title: "Scrolling banner", fields: [t("marquee", "Banner text")] },
+        {
+          title: "Custom CTA",
+          fields: [
+            t("customEyebrow", "Small label"),
+            t("customTitle", "Headline"),
+            ta("customText", "Intro text"),
+            im("customImage", "Cover photo"),
+            {
+              k: "customVideo",
+              label: "Looping workflow video (.mp4, optional)",
+              t: "url",
+              help: "Plays instead of the built-in interactive workflow preview when provided.",
+            },
+            {
+              k: "customReel",
+              label: "Animated preview reel photos",
+              t: "images",
+              help: "Optional reference frames for the Custom card.",
+            },
+            t("customButton", "Button label"),
+          ],
+        },
+        {
+          title: "Scrolling banner",
+          fields: [
+            t(
+              "marquee",
+              "Banner text",
+              "Spaces you type are preserved — use extra spaces between words to adjust spacing.",
+            ),
+            {
+              k: "marqueeSpeed",
+              label: "Scroll speed",
+              t: "select",
+              options: SPEED_OPTIONS,
+            },
+          ],
+        },
         {
           title: "Living showcase",
           fields: [
@@ -899,13 +986,35 @@ export const sections: Record<ContentKey, { title: string; description: string; 
             ta("philosophyText", "Philosophy text"),
           ],
         },
-        { title: "Scrolling banner", fields: [t("marquee", "Banner text")] },
         {
-          title: "Shop Space categories",
+          title: "Scrolling banner",
+          fields: [
+            t(
+              "marquee",
+              "Banner text",
+              "Spaces you type are preserved — match the speed slider to Culture for identical pacing.",
+            ),
+            {
+              k: "marqueeSpeed",
+              label: "Scroll speed",
+              t: "select",
+              options: SPEED_OPTIONS,
+            },
+          ],
+        },
+        {
+          title: "Shop by Category",
           fields: [
             t("categoriesTitle", "Section heading"),
             t("categoriesSubtitle", "Subtitle"),
             t("categoriesButton", "Browse button label"),
+            {
+              k: "__spaceCategories",
+              label: "Space category photos",
+              t: "categoryImages",
+              world: "space",
+              help: "Changes save directly to your Space categories.",
+            },
           ],
         },
         {
@@ -932,16 +1041,41 @@ export const sections: Record<ContentKey, { title: string; description: string; 
           title: "Drops section",
           fields: [
             t("dropsTitle", "Section heading"),
+            t("dropsSubtitle", "Subtitle"),
             t("dropsTag", "Drop badge label (shown on cover & cards)"),
-            t("dropsButton", "See everything button label"),
+            t("philosophyTitle", "Middle heading (Philosophy)"),
+            ta("philosophyText", "Middle intro paragraph"),
+            t("dropsButton", "Collection button label"),
           ],
         },
-        { title: "Scrolling strip", fields: [t("ticker", "Running strip text")] },
         {
-          title: "Shop Culture categories",
+          title: "Scrolling strip",
+          fields: [
+            t(
+              "ticker",
+              "Running strip text",
+              "Spaces you type are preserved — match the speed slider to Space for identical pacing.",
+            ),
+            {
+              k: "tickerSpeed",
+              label: "Scroll speed",
+              t: "select",
+              options: SPEED_OPTIONS,
+            },
+          ],
+        },
+        {
+          title: "Shop by Category",
           fields: [
             t("categoriesTitle", "Section heading"),
             t("categoriesButton", "Shop all button label"),
+            {
+              k: "__cultureCategories",
+              label: "Culture category photos",
+              t: "categoryImages",
+              world: "culture",
+              help: "Changes save directly to your Culture categories.",
+            },
           ],
         },
         {
@@ -1235,6 +1369,7 @@ export const sections: Record<ContentKey, { title: string; description: string; 
             t("sandboxTitle", "Heading"),
             ta("sandboxText", "Text"),
             ta("sandboxNote", "Estimate note"),
+            ta("sandboxDisclaimer", "Production tolerance note"),
             ta("engravingProofNote", "Custom engraving proof note"),
             t("sendLabel", "Send button"),
           ],
@@ -1305,6 +1440,7 @@ export const sections: Record<ContentKey, { title: string; description: string; 
             t("briefEyebrow", "Small label"),
             t("briefTitle", "Heading"),
             ta("briefText", "Text"),
+            ta("briefDisclaimer", "Production tolerance note"),
             t("submitLabel", "Button label"),
             ta("thankYou", "Thank-you message"),
             t("whatsappLabel", "WhatsApp link label"),
@@ -1347,7 +1483,12 @@ export function mergeContent<K extends ContentKey>(key: K, saved: unknown): Cont
   if (!saved || typeof saved !== "object") return base as Content<K>;
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(saved as Record<string, unknown>)) {
-    if (v !== null && v !== undefined && k in base) out[k] = v;
+    if (v === null || v === undefined || !(k in base)) continue;
+    if (k === "styles") {
+      out["styles"] = typeof v === "object" && !Array.isArray(v) ? v : {};
+    } else {
+      out[k] = v;
+    }
   }
   return out as Content<K>;
 }

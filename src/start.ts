@@ -3,6 +3,21 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
+import { getLocalAdminSession } from "@/lib/admin-auth";
+import { getFirebaseIdToken } from "@/lib/firebase";
+
+const attachFallbackAuth = createMiddleware({ type: "function" }).client(async ({ next }) => {
+  const local = getLocalAdminSession();
+  if (local?.token) {
+    return next({ headers: { Authorization: `Bearer ${local.token}` } });
+  }
+  const firebaseToken = await getFirebaseIdToken();
+  if (firebaseToken) {
+    return next({ headers: { Authorization: `Bearer ${firebaseToken}` } });
+  }
+  return next();
+});
+
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
     return await next();
@@ -26,6 +41,6 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  functionMiddleware: [attachSupabaseAuth, attachFallbackAuth],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

@@ -6,6 +6,7 @@ import { Page } from "@/components/site";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { fieldValue, phoneSchema, toE164 } from "@/lib/account";
+import { signInWithGooglePopup, waitForFirebaseAuth } from "@/lib/firebase";
 
 export const Route = createFileRoute("/signin")({
   head: () => ({
@@ -39,6 +40,7 @@ function Login() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/account", replace: true }); });
+    waitForFirebaseAuth().then((fbUser) => { if (fbUser) navigate({ to: "/account", replace: true }); });
     const { data } = supabase.auth.onAuthStateChange((e) => { if (e === "SIGNED_IN") navigate({ to: "/account", replace: true }); });
     return () => data.subscription.unsubscribe();
   }, [navigate]);
@@ -49,8 +51,21 @@ function Login() {
   };
 
   const social = (p: "google" | "apple") => run(async () => {
+    const hasSupabase = Boolean(import.meta.env["VITE_SUPABASE_URL"]);
+    if (!hasSupabase && p === "google") {
+      await signInWithGooglePopup();
+      navigate({ to: "/account", replace: true });
+      return;
+    }
     const r = await lovable.auth.signInWithOAuth(p, { redirect_uri: window.location.origin + "/signin" });
-    if (r.error) throw new Error(r.error.message ?? "Sign in failed");
+    if (r.error) {
+      if (p === "google") {
+        await signInWithGooglePopup();
+        navigate({ to: "/account", replace: true });
+        return;
+      }
+      throw new Error(r.error.message ?? "Sign in failed");
+    }
   });
 
   const sendOtp = (e: React.FormEvent) => { e.preventDefault(); run(async () => {

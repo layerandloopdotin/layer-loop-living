@@ -139,9 +139,13 @@ export function CartPanel() {
             <img src={p!.image} alt="" className="h-14 w-14 rounded-md object-cover" />
             <div className="min-w-0 flex-1 text-sm">
               <p className="truncate font-semibold">{p!.name}</p>
-              {(c.variant || c.engraving?.text) && (
+              {(c.colour || c.variant || c.engraving?.text) && (
                 <p className="truncate text-xs text-muted-foreground">
-                  {[c.variant, c.engraving?.text && `Engraved: ${c.engraving.text}`]
+                  {[
+                    c.colour,
+                    c.variant,
+                    c.engraving?.text && `Engraved: ${c.engraving.text}`,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -205,7 +209,7 @@ export function WishlistPanel() {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                shop.add(p!.slug, 1, p!.variants[0]?.name);
+                shop.add(p!.slug, 1, p!.variants[0]?.name, undefined, p!.colours[0]?.name);
               }}
               className="rounded-full border px-3 py-1 text-xs hover:border-foreground"
             >

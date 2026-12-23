@@ -1,0 +1,280 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'rjdurg9@gmail.com' ||
+        request.auth.token.email == 'swapnilrathoreswapnil@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt', 'displayName', 'photoUrl'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 320
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500));
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 320
+        && data.role is string
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderAddress(addr) {
+      return addr is map
+        && addr.keys().hasAll(['name', 'phone', 'line1', 'city', 'state', 'pin'])
+        && addr.keys().hasOnly(['label', 'name', 'phone', 'line1', 'line2', 'city', 'state', 'pin', 'gstin'])
+        && addr.name is string && addr.name.size() >= 1 && addr.name.size() <= 80
+        && addr.phone is string && addr.phone.size() >= 10 && addr.phone.size() <= 20
+        && addr.line1 is string && addr.line1.size() >= 3 && addr.line1.size() <= 160
+        && (!('line2' in addr) || (addr.line2 is string && addr.line2.size() <= 160))
+        && (!('label' in addr) || (addr.label is string && addr.label.size() <= 30))
+        && (!('gstin' in addr) || (addr.gstin is string && addr.gstin.size() <= 20))
+        && addr.city is string && addr.city.size() >= 2 && addr.city.size() <= 60
+        && addr.state is string && addr.state.size() >= 2 && addr.state.size() <= 60
+        && addr.pin is string && addr.pin.size() == 6 && addr.pin.matches('^[1-9][0-9]{5}$');
+    }
+
+    function isValidOrder(data, orderId) {
+      return data.keys().hasAll([
+          'id', 'number', 'userId', 'customerEmail', 'customerName', 'customerPhone',
+          'items', 'shippingAddress', 'billingAddress', 'billingSameAsShipping',
+          'subtotal', 'discount', 'shipping', 'total', 'paymentMethod', 'paymentStatus',
+          'whatsappOptIn', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'number', 'userId', 'customerEmail', 'customerName', 'customerPhone',
+          'items', 'shippingAddress', 'billingAddress', 'billingSameAsShipping',
+          'subtotal', 'discount', 'shipping', 'total', 'couponCode', 'paymentMethod',
+          'paymentStatus', 'whatsappOptIn', 'status', 'confirmedAt', 'courier', 'awb',
+          'invoiceUrl', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == orderId
+        && data.number is string && data.number.size() >= 3 && data.number.size() <= 40
+        && isValidId(data.userId)
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 255
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 10 && data.customerPhone.size() <= 20
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 25 && data.items[0] is map
+        && isValidOrderAddress(data.shippingAddress)
+        && isValidOrderAddress(data.billingAddress)
+        && data.billingSameAsShipping is bool
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && data.shipping is number && data.shipping >= 0
+        && data.total is number && data.total >= 0
+        && (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 40))
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
+        && data.paymentStatus is string && data.paymentStatus in ['cod_pending', 'awaiting_payment', 'paid']
+        && data.whatsappOptIn is bool
+        && data.status is string && data.status in [
+          'in_production', 'quality_check', 'dispatched', 'out_for_delivery', 'delivered',
+          'cancelled', 'replacement', 'replaced', 'return_requested', 'returned'
+        ]
+        && (!('confirmedAt' in data) || (data.confirmedAt is string && data.confirmedAt.size() <= 60))
+        && (!('courier' in data) || (data.courier is string && data.courier.size() <= 80))
+        && (!('awb' in data) || (data.awb is string && data.awb.size() <= 80))
+        && (!('invoiceUrl' in data) || (data.invoiceUrl is string && data.invoiceUrl.size() <= 500))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminNotification(data, notifId) {
+      return data.keys().hasAll([
+          'id', 'kind', 'orderId', 'orderNumber', 'title', 'summary',
+          'customerName', 'customerPhone', 'total', 'read', 'createdByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'kind', 'orderId', 'orderNumber', 'title', 'summary',
+          'customerName', 'customerPhone', 'total', 'read', 'readAt', 'createdByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == notifId
+        && data.kind is string && data.kind in ['order', 'custom']
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() <= 500
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() <= 20
+        && data.total is number && data.total >= 0
+        && data.read is bool
+        && (!('readAt' in data) || data.readAt is timestamp)
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAlertSettings(data) {
+      return data.keys().hasAll(['notifyEmail', 'notifyWhatsapp', 'emailOn', 'whatsappOn', 'updatedAt'])
+        && data.keys().hasOnly(['notifyEmail', 'notifyWhatsapp', 'emailOn', 'whatsappOn', 'updatedAt'])
+        && data.notifyEmail is string && data.notifyEmail.size() <= 255
+        && data.notifyWhatsapp is string && data.notifyWhatsapp.size() <= 20
+        && data.emailOn is bool
+        && data.whatsappOn is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isVerifiedEmail()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedEmail()
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.role == 'admin';
+      allow create: if isValidId(userId)
+        && isBootstrappedAdmin()
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isBootstrappedAdmin()
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId)
+        && (isAdmin() || (isVerifiedEmail() && existing().userId == request.auth.uid));
+      allow list: if isSignedIn()
+        && (isAdmin() || (isVerifiedEmail() && resource.data.userId == request.auth.uid));
+      allow create: if isValidId(orderId)
+        && isVerifiedEmail()
+        && isValidOrder(incoming(), orderId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'in_production'
+        && incoming().paymentStatus in ['cod_pending', 'awaiting_payment']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidOrder(incoming(), orderId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'paymentStatus', 'confirmedAt', 'courier', 'awb', 'invoiceUrl', 'note', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /adminNotifications/{notifId} {
+      allow get: if isValidId(notifId) && isAdmin();
+      allow list: if isAdmin() && resource.data.kind in ['order', 'custom'];
+      allow create: if isValidId(notifId)
+        && isVerifiedEmail()
+        && isValidAdminNotification(incoming(), notifId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().read == false
+        && !('readAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
+      allow update: if isValidId(notifId)
+        && isAdmin()
+        && isValidAdminNotification(incoming(), notifId)
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readAt', 'updatedAt']);
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    match /adminSettings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin() && resource.data.emailOn is bool;
+      allow create: if isValidId(settingId)
+        && isAdmin()
+        && isValidAdminAlertSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && isAdmin()
+        && isValidAdminAlertSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'notifyEmail', 'notifyWhatsapp', 'emailOn', 'whatsappOn', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

@@ -54,7 +54,15 @@ export function WishlistGrid() {
                     <div><p className="font-display font-semibold">{p.name}</p><p className="text-xs text-muted-foreground">{p.note}</p></div>
                     <span className="font-display font-semibold">{formatPrice(p.price)}</span>
                   </div>
-                  <button onClick={() => { shop.add(slug); shop.toggleWish(slug); }} className="mt-3 w-full rounded-full border border-foreground py-2.5 text-sm font-semibold">Move to cart</button>
+                  <button
+                    onClick={() => {
+                      shop.add(slug, 1, p.variants[0]?.name, undefined, p.colours[0]?.name);
+                      shop.toggleWish(slug);
+                    }}
+                    className="mt-3 w-full rounded-full border border-foreground py-2.5 text-sm font-semibold"
+                  >
+                    Move to cart
+                  </button>
                 </div>
               );
             })}

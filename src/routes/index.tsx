@@ -1,13 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { MarqueeStrip } from "@/components/marquee-strip";
 import { Page } from "@/components/site";
 import { InstagramStrip } from "@/components/instagram-strip";
 import {
   CoverCarousel,
+  CustomStudioSection,
   DesignProcess,
   WorldShowcase,
   StudioProjects,
   WorldPanels,
 } from "@/components/worlds";
+import { styledTextProps } from "@/lib/cms-typography";
 import { useContent } from "@/lib/site";
 
 export const Route = createFileRoute("/")({
@@ -34,24 +37,25 @@ export const Route = createFileRoute("/")({
 function Index() {
   const c = useContent("home");
   return (
-    <Page>
+    <Page dark>
       <div data-world-neutral hidden />
       <CoverCarousel />
-      <WorldPanels />
+      <WorldPanels dark />
       <StudioProjects />
-      <DesignProcess />
-      <div className="overflow-hidden bg-ink py-4 text-ink-foreground">
-        <div className="flex w-max animate-marquee whitespace-nowrap font-display text-xl font-semibold uppercase">
-          {Array.from({ length: 12 }).map((_, n) => (
-            <span key={n} className="px-4">
-              {c.marquee}
-            </span>
-          ))}
-        </div>
-      </div>
+      <CustomStudioSection />
+      <DesignProcess dark />
+      <MarqueeStrip
+        text={c.marquee}
+        speedPxPerSec={c.marqueeSpeed}
+        className="border-y border-ink-line bg-ink py-4 text-ink-foreground"
+        style={styledTextProps(c, "marquee").style}
+      />
       <WorldShowcase
+        dark
         title={c.livingTitle}
         subtitle={c.livingSubtitle}
+        titleStyle={styledTextProps(c, "livingTitle").style}
+        subtitleStyle={styledTextProps(c, "livingSubtitle").style}
         space={c.spaceShowcase}
         culture={c.cultureShowcase}
         spaceLabel={c.spaceLabel}

@@ -693,8 +693,23 @@ export function getMockSiteData() {
 export function createMockSupabaseClient(): SupabaseClient<Database> {
   const client = {
     from: (table: string) => createQueryBuilder(table),
-    rpc: async (fn: string, _args?: Record<string, unknown>) => {
-      if (fn === "has_role") return { data: false, error: null };
+    rpc: async (fn: string, args?: Record<string, unknown>) => {
+      if (fn === "has_role") {
+        const uid = String(args?.["_user_id"] ?? currentSession?.user?.id ?? "");
+        const role = String(args?.["_role"] ?? "admin");
+        const email = String(currentSession?.user?.email ?? "").toLowerCase();
+        const isAllowedAdmin =
+          email === "rjdurg9@gmail.com" ||
+          email === "swapnilrathoreswapnil@gmail.com" ||
+          email.endsWith("@layerandloop.in") ||
+          Boolean(
+            uid &&
+              (tables["user_roles"] ?? []).some(
+                (r) => r["user_id"] === uid && r["role"] === role,
+              ),
+          );
+        return { data: isAllowedAdmin, error: null };
+      }
       if (fn === "check_coupon")
         return { data: { ok: false, message: "Invalid or expired code." }, error: null };
       if (fn === "accept_custom_quote") return { data: null, error: null };

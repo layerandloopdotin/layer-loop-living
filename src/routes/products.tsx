@@ -13,7 +13,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Grid3x3, LayoutGrid, Lightbulb, LightbulbOff, SlidersHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { DarkHero, Page, WishButton } from "@/components/site";
+import { DarkHero, FloatingCountBadge, Page, WishButton } from "@/components/site";
 import { formatPrice } from "@/lib/currency";
 import { useSite } from "@/lib/site";
 import { Button } from "@/components/ui/button";
@@ -261,14 +261,10 @@ function Products() {
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-full border border-foreground px-4 py-2 text-sm"
+                className="relative inline-flex items-center gap-2 rounded-full border border-foreground px-4 py-2 text-sm"
               >
                 <SlidersHorizontal className="h-4 w-4" /> {c.filtersTitle}
-                {active > 0 && (
-                  <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">
-                    {active}
-                  </span>
-                )}
+                <FloatingCountBadge count={active} className="-right-1 -top-1" />
               </button>
             </SheetTrigger>
             <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto rounded-t-2xl">

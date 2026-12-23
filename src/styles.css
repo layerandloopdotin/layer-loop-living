@@ -285,8 +285,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .custom-hero-img {
-    animation: none;
+  .custom-hero-img,
+  .marquee-track {
+    animation: none !important;
   }
 }
 .studio-picker .react-colorful {

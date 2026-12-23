@@ -1,0 +1,407 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile synchronized from Google or customer sign-in.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the user.",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the user.",
+          "maxLength": 120
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit admin allowlist record managed by verified store owners.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the admin.",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Fixed admin role marker."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order containing item details (colour, size/variant, engraving), shipping address, billing address, and payment status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique order document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "number": {
+          "type": "string",
+          "description": "Human-readable order number (e.g. LL-A1B2C3).",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the customer who placed the order.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Customer invoice and notification email.",
+          "minLength": 3,
+          "maxLength": 255
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer contact mobile number.",
+          "minLength": 10,
+          "maxLength": 20
+        },
+        "items": {
+          "type": "array",
+          "description": "Ordered items with quantity, unit price, colour, variant/size, and engraving."
+        },
+        "shippingAddress": {
+          "type": "object",
+          "description": "Shipping address object."
+        },
+        "billingAddress": {
+          "type": "object",
+          "description": "Billing address object."
+        },
+        "billingSameAsShipping": {
+          "type": "boolean",
+          "description": "Whether billing address matches shipping address."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Order subtotal in INR."
+        },
+        "discount": {
+          "type": "number",
+          "description": "Applied coupon discount in INR."
+        },
+        "shipping": {
+          "type": "number",
+          "description": "Shipping fee in INR."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final payable order total in INR."
+        },
+        "couponCode": {
+          "type": "string",
+          "description": "Optional coupon code applied.",
+          "maxLength": 40
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Selected payment method (UPI, Card, COD, etc.).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["cod_pending", "awaiting_payment", "paid"],
+          "description": "Payment state for the order."
+        },
+        "whatsappOptIn": {
+          "type": "boolean",
+          "description": "Whether the customer opted in to WhatsApp updates."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "in_production",
+            "quality_check",
+            "dispatched",
+            "out_for_delivery",
+            "delivered",
+            "cancelled",
+            "replacement",
+            "replaced",
+            "return_requested",
+            "returned"
+          ],
+          "description": "Fulfillment lifecycle status."
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin confirmed the order."
+        },
+        "courier": {
+          "type": "string",
+          "description": "Assigned courier partner.",
+          "maxLength": 80
+        },
+        "awb": {
+          "type": "string",
+          "description": "Courier airway bill tracking number.",
+          "maxLength": 80
+        },
+        "invoiceUrl": {
+          "type": "string",
+          "description": "Optional invoice link.",
+          "maxLength": 500
+        },
+        "note": {
+          "type": "string",
+          "description": "Admin note visible to customer.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was placed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "userId",
+        "customerEmail",
+        "customerName",
+        "customerPhone",
+        "items",
+        "shippingAddress",
+        "billingAddress",
+        "billingSameAsShipping",
+        "subtotal",
+        "discount",
+        "shipping",
+        "total",
+        "paymentMethod",
+        "paymentStatus",
+        "whatsappOptIn",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Unread/read notification generated atomically when an order is created.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique notification ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["order", "custom"],
+          "description": "Notification category."
+        },
+        "orderId": {
+          "type": "string",
+          "description": "Referenced order document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Order number for display.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "description": "Short notification headline.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "description": "Order items and address summary.",
+          "maxLength": 500
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer phone.",
+          "maxLength": 20
+        },
+        "total": {
+          "type": "number",
+          "description": "Order total in INR."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Whether the admin has read this alert."
+        },
+        "readAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when marked read."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the customer who triggered the order.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when notification was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when notification was updated."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "orderId",
+        "orderNumber",
+        "title",
+        "summary",
+        "customerName",
+        "customerPhone",
+        "total",
+        "read",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminAlertSettings": {
+      "title": "AdminAlertSettings",
+      "description": "Store owner notification channels and preferences.",
+      "type": "object",
+      "properties": {
+        "notifyEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Destination email for new order alerts.",
+          "maxLength": 255
+        },
+        "notifyWhatsapp": {
+          "type": "string",
+          "description": "Destination WhatsApp number for new order alerts.",
+          "maxLength": 20
+        },
+        "emailOn": {
+          "type": "boolean",
+          "description": "Whether email alerts are enabled."
+        },
+        "whatsappOn": {
+          "type": "boolean",
+          "description": "Whether WhatsApp alerts are enabled."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": ["notifyEmail", "notifyWhatsapp", "emailOn", "whatsappOn", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated to the owner and verified admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Verified admin directory readable by the member or admins and writable only by bootstrapped store owners."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders isolated to the ordering customer and verified admins."
+    },
+    "/adminNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Real-time order notifications created atomically with orders and readable only by verified admins."
+    },
+    "/adminSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminAlertSettings" },
+      "description": "Admin alert destination settings accessible only by verified admins."
+    }
+  }
+}

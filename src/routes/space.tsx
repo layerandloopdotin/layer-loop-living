@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useEffect } from "react";
+import { MarqueeStrip } from "@/components/marquee-strip";
 import { Page, ProductCard } from "@/components/site";
 import { InstagramStrip } from "@/components/instagram-strip";
 import { CenterRail } from "@/components/center-rail";
 import { featuredProducts, inWorld, worldCategories } from "@/lib/catalog";
+import { styledTextProps } from "@/lib/cms-typography";
 import { setWorld } from "@/lib/world";
 import { img } from "@/lib/media";
 import { useSite } from "@/lib/site";
@@ -39,6 +41,7 @@ function SpacePage() {
   const cats = worldCategories(site.categories, site.products, "space").filter((x) => x.image);
   const livingTitle = s.livingTitle || c.livingTitle;
   const livingImage = s.livingImage || c.livingImage;
+
   return (
     <Page>
       <section className="relative h-[70svh] min-h-[460px] max-h-[760px] w-full overflow-hidden bg-ink text-ink-foreground">
@@ -50,15 +53,24 @@ function SpacePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/25" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-6 pb-12 pt-16 md:px-12 md:pb-16">
           {s.eyebrow && (
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-primary">
+            <p
+              {...styledTextProps(s, "eyebrow")}
+              className="text-xs font-bold uppercase tracking-[0.25em] text-primary"
+            >
               {s.eyebrow}
             </p>
           )}
-          <h1 className="mt-3 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.08] md:text-6xl">
+          <h1
+            {...styledTextProps(s, "title")}
+            className="mt-3 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.08] md:text-6xl"
+          >
             {s.title}
           </h1>
           {s.text && (
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base">
+            <p
+              {...styledTextProps(s, "text")}
+              className="mt-4 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base"
+            >
               {s.text}
             </p>
           )}
@@ -66,6 +78,7 @@ function SpacePage() {
             <Link
               to="/products"
               search={{ world: "space" }}
+              {...styledTextProps(s, "ctaLabel")}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
             >
               {s.ctaLabel || "Shop Space"} <ArrowRight className="h-4 w-4" />
@@ -75,27 +88,42 @@ function SpacePage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12 md:px-6 md:py-20">
-        <div className="flex flex-wrap items-start justify-between gap-6">
+        <div className="grid items-start gap-6 md:grid-cols-[1fr_1.15fr_auto]">
           <div>
-            <h2 className="text-3xl font-extrabold uppercase md:text-4xl">
+            <h2
+              {...styledTextProps(s, "editTitle")}
+              className="text-3xl font-extrabold uppercase md:text-4xl"
+            >
               {s.editTitle || c.editTitle}
             </h2>
-            <p className="mt-2 text-sm text-muted-foreground">{s.editSubtitle || c.editSubtitle}</p>
+            <p
+              {...styledTextProps(s, "editSubtitle")}
+              className="mt-2 text-sm text-muted-foreground"
+            >
+              {s.editSubtitle || c.editSubtitle}
+            </p>
           </div>
-          <div className="hidden max-w-sm md:block">
-            <p className="text-xs font-bold uppercase tracking-widest">
+          <div className="max-w-md">
+            <p
+              {...styledTextProps(s, "philosophyTitle")}
+              className="text-xs font-bold uppercase tracking-widest"
+            >
               {s.philosophyTitle || c.philosophyTitle}
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p
+              {...styledTextProps(s, "philosophyText")}
+              className="mt-2 text-sm text-muted-foreground"
+            >
               {s.philosophyText || c.philosophyText}
             </p>
           </div>
           <Link
             to="/products"
             search={{ world: "space", featured: true }}
-            className="inline-flex items-center gap-2 rounded-full border border-foreground px-5 py-2 text-sm"
+            {...styledTextProps(s, "editButton")}
+            className="inline-flex shrink-0 items-center gap-2 justify-self-start rounded-full border border-foreground px-5 py-2 text-sm md:justify-self-end"
           >
-            {s.editButton || c.editButton} <ArrowRight className="h-4 w-4" />
+            {s.editButton || c.editButton || "Best Sellers"} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
         <CenterRail
@@ -116,29 +144,32 @@ function SpacePage() {
         </CenterRail>
       </section>
 
-      <div className="overflow-hidden bg-ink py-4 text-ink-foreground">
-        <div className="flex w-max animate-marquee whitespace-nowrap font-display text-xl font-semibold uppercase">
-          {Array.from({ length: 12 }).map((_, n) => (
-            <span key={n} className="px-4">
-              {s.marquee || c.marquee}
-            </span>
-          ))}
-        </div>
-      </div>
+      <MarqueeStrip
+        text={s.marquee || c.marquee}
+        speedPxPerSec={s.marqueeSpeed || c.marqueeSpeed}
+        style={styledTextProps(s, "marquee").style}
+      />
 
       <section className="mx-auto max-w-7xl px-4 pt-6 md:px-6 md:pt-20">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 md:flex md:justify-between md:gap-6">
           <div className="min-w-0">
-            <h2 className="text-3xl font-extrabold uppercase md:text-4xl">
-              {s.categoriesTitle || c.categoryTitle}
+            <h2
+              {...styledTextProps(s, "categoriesTitle")}
+              className="text-3xl font-extrabold uppercase md:text-4xl"
+            >
+              {s.categoriesTitle || "Shop by Category"}
             </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p
+              {...styledTextProps(s, "categoriesSubtitle")}
+              className="mt-2 text-sm text-muted-foreground"
+            >
               {s.categoriesSubtitle || c.categorySubtitle}
             </p>
           </div>
           <Link
             to="/products"
             search={{ world: "space" }}
+            {...styledTextProps(s, "categoriesButton")}
             className="inline-flex shrink-0 items-center gap-2 rounded-full border border-foreground px-4 py-2 text-xs md:px-5 md:text-sm"
           >
             {s.categoriesButton || c.categoryButton} <ArrowRight className="h-4 w-4" />
@@ -173,9 +204,14 @@ function SpacePage() {
       </section>
 
       <section className="py-14 md:py-20">
-        <h2 className="mx-auto max-w-xl px-4 text-center text-3xl font-bold md:text-4xl">
-          {livingTitle}
-        </h2>
+        <div className="mx-auto max-w-7xl px-4 md:px-6">
+          <h2
+            {...styledTextProps(s, "livingTitle")}
+            className="max-w-xl text-left text-3xl font-bold md:text-4xl"
+          >
+            {livingTitle}
+          </h2>
+        </div>
         {livingImage && (
           <img
             src={img(livingImage)}

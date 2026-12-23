@@ -6,7 +6,17 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice } from "@/lib/currency";
 import { useSite, waHref } from "@/lib/site";
-import { inTab, ORDER_TABS, statusChip, STATUS_LABEL, type OrderItem, type OrderTab } from "@/lib/account";
+import {
+  inTab,
+  ORDER_TABS,
+  statusChip,
+  STATUS_LABEL,
+  type OrderItem,
+  type OrderRecord,
+  type OrderTab,
+} from "@/lib/account";
+import { fetchMyOrdersFromFirestore } from "@/lib/firebase";
+import { listCustomerOrders } from "@/lib/orders.functions";
 import { myRequestsQuery } from "@/lib/account-requests";
 import { CustomProgress } from "@/components/account/custom-progress";
 import { Button } from "@/components/ui/button";
@@ -15,10 +25,52 @@ export const Route = createFileRoute("/_authenticated/account/orders/")({ compon
 
 function Orders() {
   const [tab, setTab] = useState<OrderTab>("all");
-  const q = useQuery({ queryKey: ["my-orders"], queryFn: async () => {
-    const { data, error } = await supabase.from("orders").select("id, number, status, items, total, created_at").order("created_at", { ascending: false });
-    if (error) throw error; return data;
-  } });
+  const q = useQuery({
+    queryKey: ["my-orders"],
+    queryFn: async () => {
+      const [srv, fsRows, sbRes] = await Promise.all([
+        listCustomerOrders().catch(() => [] as OrderRecord[]),
+        fetchMyOrdersFromFirestore().catch(() => [] as OrderRecord[]),
+        supabase
+          .from("orders")
+          .select("id, number, status, items, total, created_at")
+          .order("created_at", { ascending: false })
+          .then(
+            (r) => r.data ?? [],
+            () => [],
+          ),
+      ]);
+      const map = new Map<
+        string,
+        { id: string; number: string; status: string; items: OrderItem[]; total: number; created_at: string }
+      >();
+      for (const o of [...srv, ...fsRows]) {
+        if (!map.has(o.id)) {
+          map.set(o.id, {
+            id: o.id,
+            number: o.number,
+            status: o.status,
+            items: o.items,
+            total: o.total,
+            created_at: o.created_at,
+          });
+        }
+      }
+      for (const row of sbRes) {
+        if (!map.has(row.id)) {
+          map.set(row.id, {
+            id: row.id,
+            number: row.number,
+            status: row.status,
+            items: (row.items as OrderItem[]) ?? [],
+            total: Number(row.total ?? 0),
+            created_at: row.created_at,
+          });
+        }
+      }
+      return Array.from(map.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
+  });
   const list = (q.data ?? []).filter((o) => inTab(o.status, tab));
   return (
     <div>

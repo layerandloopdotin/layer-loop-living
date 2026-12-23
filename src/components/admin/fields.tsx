@@ -1,7 +1,15 @@
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, RotateCcw, Trash2, Type, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  FONT_OPTIONS,
+  FONT_SIZE_OPTIONS,
+  normalizeTextStyle,
+  type TextStyle,
+} from "@/lib/cms-typography";
 import { img, MEDIA_BUCKET } from "@/lib/media";
 import { LINK_TARGETS, type Field } from "@/lib/cms-schema";
 import { Button } from "@/components/ui/button";
@@ -50,6 +58,189 @@ export function ImageInput({ value, onChange, logo = false }: { value: string; o
         <button type="button" onClick={open} className="font-semibold underline-offset-4 hover:underline">{value ? "Replace photo" : "Upload photo"}</button>
         {value && <button type="button" onClick={() => onChange("")} className="text-left text-muted-foreground hover:text-destructive">Remove</button>}
       </div>
+    </div>
+  );
+}
+
+type CategoryRow = { id: string; name: string; image?: string; world?: string; sort: number };
+
+export function CategoryImagesEditor({ world }: { world: "space" | "culture" }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["admin", "categories"],
+    queryFn: async () =>
+      ((await supabase.from("categories").select("*").order("sort")).data ?? []) as CategoryRow[],
+  });
+  const rows = (q.data ?? []).filter(
+    (r) => (r.world === "culture" ? "culture" : "space") === world,
+  );
+
+  const patchImage = async (id: string, image: string) => {
+    const { error } = await supabase
+      .from("categories")
+      .update({ image } as never)
+      .eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Category photo updated");
+    qc.invalidateQueries({ queryKey: ["admin", "categories"] });
+    qc.invalidateQueries({ queryKey: ["site"] });
+  };
+
+  if (q.isLoading) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading {world} categories…
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No {world} categories yet.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {rows.map((r) => (
+            <div
+              key={r.id}
+              className="rounded-xl border border-border bg-background p-3"
+            >
+              <p className="mb-2 font-display text-sm font-semibold">{r.name}</p>
+              <ImageInput value={r.image ?? ""} onChange={(v) => patchImage(r.id, v)} />
+            </div>
+          ))}
+        </div>
+      )}
+      <Link
+        to="/admin/taxonomy"
+        className="inline-block text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
+        Rename, reorder or add categories in Categories &amp; Spaces →
+      </Link>
+    </div>
+  );
+}
+
+/** Per-field Font Family, Numeric Font Size (8–200px in steps of 4), and Font Color control. */
+export function TypographyControls({
+  value,
+  onChange,
+}: {
+  value?: TextStyle | undefined;
+  onChange: (next: TextStyle | undefined) => void;
+}) {
+  const cur = normalizeTextStyle(value);
+  const [open, setOpen] = useState(Boolean(cur));
+
+  const patch = (partial: Partial<TextStyle>) => {
+    const merged: TextStyle = {
+      ...(cur ?? {}),
+      ...partial,
+    };
+    onChange(normalizeTextStyle(merged));
+  };
+
+  const summary = [
+    cur?.font || null,
+    cur?.size ? `${cur.size}px` : null,
+    cur?.color ? cur.color : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="pt-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+        >
+          <Type className="h-3 w-3" />
+          <span>{summary || "Font · Size · Color"}</span>
+        </button>
+        {cur && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange(undefined);
+              setOpen(false);
+            }}
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive"
+          >
+            <RotateCcw className="h-3 w-3" /> Reset style
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="mt-2 grid gap-2.5 rounded-xl border border-border bg-background p-3 sm:grid-cols-[1.4fr_1fr_1fr]">
+          <label className="grid gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Font family
+            </span>
+            <select
+              aria-label="Font family"
+              value={cur?.font ?? ""}
+              onChange={(e) => patch({ font: e.target.value })}
+              className="min-w-0 rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+            >
+              {FONT_OPTIONS.map((f) => (
+                <option key={f.value || "default"} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Size (px)
+            </span>
+            <select
+              aria-label="Font size"
+              value={cur?.size ? String(cur.size) : ""}
+              onChange={(e) =>
+                patch({ size: e.target.value ? Number(e.target.value) : undefined })
+              }
+              className="min-w-0 rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+            >
+              <option value="">Default size</option>
+              {FONT_SIZE_OPTIONS.map((sz) => (
+                <option key={sz} value={String(sz)}>
+                  {sz}px
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="grid gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Font color
+            </span>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="color"
+                aria-label="Pick font color"
+                value={cur?.color && /^#[0-9a-f]{6}$/i.test(cur.color) ? cur.color : "#ffffff"}
+                onChange={(e) => patch({ color: e.target.value })}
+                className="h-8 w-9 shrink-0 cursor-pointer rounded border border-border bg-card p-0.5"
+              />
+              <input
+                type="text"
+                aria-label="Font color hex"
+                placeholder="Theme default"
+                value={cur?.color ?? ""}
+                onChange={(e) => patch({ color: e.target.value })}
+                className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs"
+              />
+            </div>
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -131,6 +322,8 @@ export function FieldInput({ field, value, onChange, products }: { field: Field;
   const str = typeof value === "string" ? value : "";
   const arr = Array.isArray(value) ? value : [];
   switch (field.t) {
+    case "categoryImages":
+      return <CategoryImagesEditor world={field.world} />;
     case "select":
       return <select aria-label={field.label} value={str} onChange={(e) => onChange(e.target.value)} className={inputCls}>{field.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
     case "textarea":

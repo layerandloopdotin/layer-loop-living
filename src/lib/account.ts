@@ -60,7 +60,129 @@ export const inTab = (status: string, tab: OrderTab) => tab === "all" || tabOf(s
 /** Index of the furthest completed step on the production → delivery timeline (-1 when off-track). */
 export const stepIndex = (status: string) => (STEPS as readonly string[]).indexOf(status);
 
-export type OrderItem = { slug: string; name: string; qty: number; price: number; variant?: string; image?: string };
+export type OrderEngraving = {
+  text: string;
+  remarks?: string;
+};
+
+export type OrderItem = {
+  slug: string;
+  name: string;
+  qty: number;
+  price: number;
+  colour?: string;
+  variant?: string;
+  engraving?: OrderEngraving;
+  image?: string;
+};
+
+export type OrderAddress = {
+  label?: string;
+  name: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  pin: string;
+  gstin?: string;
+};
+
+export type OrderEvent = {
+  status: string;
+  note: string | null;
+  created_at: string;
+};
+
+export type OrderRecord = {
+  id: string;
+  number: string;
+  user_id: string;
+  customer_email: string;
+  customer_name: string;
+  customer_phone: string;
+  items: OrderItem[];
+  address: OrderAddress | null;
+  billing_address: OrderAddress | null;
+  billing_same_as_shipping: boolean;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  total: number;
+  coupon_code: string | null;
+  payment_label: string | null;
+  payment_status: "cod_pending" | "awaiting_payment" | "paid";
+  whatsapp_opt_in: boolean;
+  status: string;
+  confirmed_at: string | null;
+  courier: string | null;
+  awb: string | null;
+  invoice_url: string | null;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+  order_events?: OrderEvent[];
+};
+
+export type AdminNotificationRecord = {
+  id: string;
+  kind: "order" | "custom";
+  ref_id: string;
+  order_number?: string;
+  title: string;
+  summary?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  total?: number;
+  read_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+};
+
+export type AdminAlertSettings = {
+  notify_email: string;
+  notify_whatsapp: string;
+  email_on: boolean;
+  whatsapp_on: boolean;
+  updated_at: string;
+};
+
+export const checkoutSubmissionSchema = z.object({
+  userId: z.string().max(128).optional(),
+  email: z.string().trim().email("Enter a valid email address").max(255),
+  shippingAddress: addressSchema,
+  billingSameAsShipping: z.boolean(),
+  billingAddress: addressSchema.extend({
+    gstin: z.string().trim().max(20).optional(),
+  }).optional(),
+  paymentMethod: z.string().trim().min(1).max(60),
+  whatsappOptIn: z.boolean(),
+  couponCode: z.string().trim().max(40).optional(),
+  subtotal: z.number().nonnegative(),
+  discount: z.number().nonnegative(),
+  shipping: z.number().nonnegative(),
+  total: z.number().nonnegative(),
+  items: z
+    .array(
+      z.object({
+        slug: z.string().trim().min(1).max(120),
+        name: z.string().trim().min(1).max(160),
+        qty: z.number().int().min(1).max(20),
+        price: z.number().nonnegative(),
+        colour: z.string().trim().max(80).optional(),
+        variant: z.string().trim().max(120).optional(),
+        engraving: z
+          .object({
+            text: z.string().trim().min(1).max(60),
+            remarks: z.string().trim().max(120).optional(),
+          })
+          .optional(),
+        image: z.string().max(500).optional(),
+      }),
+    )
+    .min(1)
+    .max(25),
+});
 
 export const statusChip = (status: string) => {
   const t = tabOf(status);

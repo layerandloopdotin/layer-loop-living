@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { STATUS_LABEL, statusChip } from "@/lib/account";
 import { dailyRevenue, rates, revenueBetween, topProducts } from "@/lib/analytics";
 import { formatPrice } from "@/lib/currency";
+import { fetchAdminOrdersFromFirestore } from "@/lib/firebase";
+import { listAdminOrders } from "@/lib/orders.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/")({ component: Dashboard });
 
@@ -16,10 +18,54 @@ const TABS = [{ id: "revenue", label: "Revenue" }, { id: "orders", label: "Order
 function Dashboard() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("revenue");
   const [range, setRange] = useState(30);
-  const q = useQuery({ queryKey: ["admin-orders"], queryFn: async () => {
-    const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false });
-    if (error) throw error; return data;
-  } });
+  const q = useQuery({
+    queryKey: ["admin-orders"],
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const [srv, fsRows, sbRes] = await Promise.all([
+        listAdminOrders().catch(() => []),
+        fetchAdminOrdersFromFirestore().catch(() => []),
+        supabase.from("orders").select("*").order("created_at", { ascending: false }).then((r) => r.data ?? [], () => []),
+      ]);
+      const map = new Map<string, (typeof srv)[number]>();
+      for (const o of srv) map.set(o.id, o);
+      for (const o of fsRows) {
+        if (!map.has(o.id)) map.set(o.id, o);
+      }
+      for (const row of sbRes) {
+        if (map.has(row.id)) continue;
+        map.set(row.id, {
+          id: row.id,
+          number: row.number,
+          user_id: row.user_id,
+          customer_email: "",
+          customer_name: "",
+          customer_phone: "",
+          items: (row.items as (typeof srv)[number]["items"]) ?? [],
+          address: null,
+          billing_address: null,
+          billing_same_as_shipping: true,
+          subtotal: Number(row.subtotal ?? 0),
+          discount: Number(row.discount ?? 0),
+          shipping: Number(row.shipping ?? 0),
+          total: Number(row.total ?? 0),
+          coupon_code: row.coupon_code ?? null,
+          payment_label: row.payment_label ?? null,
+          payment_status: "cod_pending",
+          whatsapp_opt_in: false,
+          status: row.status,
+          confirmed_at: row.confirmed_at ?? null,
+          courier: row.courier ?? null,
+          awb: row.awb ?? null,
+          invoice_url: row.invoice_url ?? null,
+          note: row.note ?? null,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        });
+      }
+      return Array.from(map.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
+  });
   const reqs = useQuery({ queryKey: ["admin-requests"], queryFn: async () => {
     const { data, error } = await supabase.from("custom_requests").select("id, summary, status, created_at, estimate_low, estimate_high").eq("status", "requested").order("created_at", { ascending: false });
     if (error) throw error; return data;

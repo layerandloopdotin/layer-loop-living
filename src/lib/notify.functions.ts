@@ -38,3 +38,41 @@ export const notifyNewRequest = createServerFn({ method: "POST" })
     // Email alerts start once the shop's sending domain is set up.
     return { sent: results.length > 0 };
   });
+
+/** Sends an opt-in WhatsApp order summary to the customer (works across COD & online payment methods). */
+export const sendCustomerWhatsappSummary = createServerFn({ method: "POST" })
+  .inputValidator((input: { phone: string; summary: string }) => {
+    const phone = String(input.phone ?? "").replace(/\D/g, "");
+    const summary = String(input.summary ?? "").trim();
+    if (phone.length < 10 || !summary) throw new Error("bad input");
+    return { phone: phone.length === 10 ? `91${phone}` : phone, summary };
+  })
+  .handler(async ({ data }): Promise<{ sent: boolean }> => {
+    const lovableKey = process.env["LOVABLE_API_KEY"];
+    const waKey = process.env["WHATSAPP_API_KEY"];
+    if (!lovableKey || !waKey) return { sent: false };
+    try {
+      const res = await fetch(`${GATEWAY_URL}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${lovableKey}`,
+          "X-Connection-Api-Key": waKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          to: data.phone,
+          type: "text",
+          text: { body: data.summary },
+        }),
+      });
+      if (!res.ok) {
+        console.error(`Customer WhatsApp summary failed [${res.status}]: ${await res.text()}`);
+        return { sent: false };
+      }
+      return { sent: true };
+    } catch (e) {
+      console.error("Customer WhatsApp summary error", e instanceof Error ? e.message : e);
+      return { sent: false };
+    }
+  });

@@ -81,7 +81,7 @@
     },
     "Order": {
       "title": "Order",
-      "description": "Customer order containing item details (colour, size/variant, engraving), shipping address, billing address, and payment status.",
+      "description": "Customer order containing item details (colour, size/variant, engraving), shipping address, billing address, payment status, cancellation details, and return/replacement request metadata.",
       "type": "object",
       "properties": {
         "id": {
@@ -194,7 +194,7 @@
         "confirmedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Timestamp when admin confirmed the order."
+          "description": "Timestamp when admin accepted the order."
         },
         "courier": {
           "type": "string",
@@ -208,13 +208,21 @@
         },
         "invoiceUrl": {
           "type": "string",
-          "description": "Optional invoice link.",
+          "description": "Optional external invoice link.",
           "maxLength": 500
         },
         "note": {
           "type": "string",
           "description": "Admin note visible to customer.",
           "maxLength": 500
+        },
+        "cancellation": {
+          "type": "object",
+          "description": "Cancellation metadata including who cancelled, reason, optional comment, and timestamp."
+        },
+        "afterSalesRequest": {
+          "type": "object",
+          "description": "Return or replacement request metadata including unboxing media references, customer comments, status, and admin decision."
         },
         "createdAt": {
           "type": "string",
@@ -252,7 +260,7 @@
     },
     "AdminNotification": {
       "title": "AdminNotification",
-      "description": "Unread/read notification generated atomically when an order is created.",
+      "description": "Unread/read notification generated for orders, cancellations, and return/replacement requests.",
       "type": "object",
       "properties": {
         "id": {
@@ -264,7 +272,7 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["order", "custom"],
+          "enum": ["order", "custom", "return", "cancel"],
           "description": "Notification category."
         },
         "orderId": {
@@ -288,7 +296,7 @@
         },
         "summary": {
           "type": "string",
-          "description": "Order items and address summary.",
+          "description": "Order items, return reason, or address summary.",
           "maxLength": 500
         },
         "customerName": {
@@ -317,7 +325,7 @@
         },
         "createdByUid": {
           "type": "string",
-          "description": "Firebase Auth UID of the customer who triggered the order.",
+          "description": "Firebase Auth UID of the customer who triggered the notification.",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -365,6 +373,11 @@
           "description": "Destination WhatsApp number for new order alerts.",
           "maxLength": 20
         },
+        "webhookUrl": {
+          "type": "string",
+          "description": "Optional HTTPS webhook URL for automated order and return notifications.",
+          "maxLength": 500
+        },
         "emailOn": {
           "type": "boolean",
           "description": "Whether email alerts are enabled."
@@ -397,7 +410,7 @@
     },
     "/adminNotifications/{notifId}": {
       "schema": { "$ref": "#/entities/AdminNotification" },
-      "description": "Real-time order notifications created atomically with orders and readable only by verified admins."
+      "description": "Real-time notifications created for orders, cancellations, and return/replacement requests, readable only by verified admins."
     },
     "/adminSettings/{settingId}": {
       "schema": { "$ref": "#/entities/AdminAlertSettings" },

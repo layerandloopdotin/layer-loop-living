@@ -13,6 +13,7 @@ import { useSyncWorldTheme } from "@/lib/world";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { siteQuery } from "@/lib/site";
+import { WorldTransitionProvider } from "@/components/motion";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -151,8 +152,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <WorldThemeSync />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <WorldTransitionProvider>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+      </WorldTransitionProvider>
       <Toaster />
     </QueryClientProvider>
   );

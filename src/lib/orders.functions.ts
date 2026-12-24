@@ -3,7 +3,11 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import {
   ALL_STATUSES,
+  afterSalesRequestSchema,
+  cancelOrderSchema,
   checkoutSubmissionSchema,
+  decideAfterSalesSchema,
+  webhookUrlSchema,
   type OrderAddress,
   type OrderItem,
   type OrderRecord,
@@ -71,7 +75,6 @@ export const submitCheckoutOrder = createServerFn({ method: "POST" })
       items: cleanItems,
     });
 
-    // If Supabase is also configured and we have a real Supabase user UUID, mirror the order there too.
     if (
       hasSupabaseServerConfig() &&
       effectiveUserId &&
@@ -130,8 +133,7 @@ export const listAdminOrders = createServerFn({ method: "GET" }).handler(async (
       const shippingAddr =
         (addrObj["shipping"] as OrderAddress | undefined) ??
         (addrObj["line1"] ? (addrObj as unknown as OrderAddress) : null);
-      const billingAddr =
-        (addrObj["billing"] as OrderAddress | undefined) ?? shippingAddr;
+      const billingAddr = (addrObj["billing"] as OrderAddress | undefined) ?? shippingAddr;
       merged.push({
         id: row.id,
         number: row.number,
@@ -210,7 +212,7 @@ export const updateAdminOrder = createServerFn({ method: "POST" })
       ...(rawPatch.note !== undefined ? { note: rawPatch.note } : {}),
       ...(rawPatch.payment_status !== undefined ? { payment_status: rawPatch.payment_status } : {}),
     };
-    const updated = updateServerOrder(id, patch);
+    const updated = await updateServerOrder(id, patch);
 
     if (hasSupabaseServerConfig()) {
       try {
@@ -230,6 +232,79 @@ export const updateAdminOrder = createServerFn({ method: "POST" })
       }
     }
 
+    return { ok: true, order: updated };
+  });
+
+export const cancelCustomerOrder = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => cancelOrderSchema.parse(input))
+  .handler(async ({ data }) => {
+    const [{ authenticateSignedInCustomer, authenticateAdminCaller }, { getServerOrderById, cancelServerOrder }] =
+      await Promise.all([import("@/lib/admin-session.server"), import("@/lib/orders.server")]);
+    const caller = await authenticateSignedInCustomer();
+    if (!caller) throw new Error("Sign in required.");
+    const existing = getServerOrderById(data.id);
+    if (!existing) throw new Error("Order not found on server.");
+    const isAdmin = await authenticateAdminCaller().then(() => true, () => false);
+    const isOwner =
+      existing.user_id === caller.uid ||
+      Boolean(caller.email && existing.customer_email.toLowerCase() === caller.email.toLowerCase());
+    if (!isOwner && !isAdmin) throw new Error("You cannot cancel this order.");
+
+    const updated = await cancelServerOrder({
+      id: data.id,
+      cancelledBy: isOwner ? "customer" : "admin",
+      reason: data.reason,
+      ...(data.comment ? { comment: data.comment } : {}),
+    });
+    return { ok: true, order: updated };
+  });
+
+export const submitAfterSalesRequest = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => afterSalesRequestSchema.parse(input))
+  .handler(async ({ data }) => {
+    const [{ authenticateSignedInCustomer, authenticateAdminCaller }, { getServerOrderById, submitServerAfterSalesRequest }] =
+      await Promise.all([import("@/lib/admin-session.server"), import("@/lib/orders.server")]);
+    const caller = await authenticateSignedInCustomer();
+    if (!caller) throw new Error("Sign in required.");
+    const existing = getServerOrderById(data.orderId);
+    if (!existing) throw new Error("Order not found on server.");
+    const isAdmin = await authenticateAdminCaller().then(() => true, () => false);
+    const isOwner =
+      existing.user_id === caller.uid ||
+      Boolean(caller.email && existing.customer_email.toLowerCase() === caller.email.toLowerCase());
+    if (!isOwner && !isAdmin) throw new Error("You cannot submit a request for this order.");
+
+    const updated = await submitServerAfterSalesRequest({
+      orderId: data.orderId,
+      kind: data.kind,
+      reason: data.reason,
+      comment: data.comment,
+      item_names: data.item_names,
+      media: data.media,
+    });
+    return { ok: true, order: updated };
+  });
+
+export const decideAfterSalesRequest = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => decideAfterSalesSchema.parse(input))
+  .handler(async ({ data }) => {
+    const [{ authenticateAdminCaller }, { decideServerAfterSalesRequest }] = await Promise.all([
+      import("@/lib/admin-session.server"),
+      import("@/lib/orders.server"),
+    ]);
+    const admin = await authenticateAdminCaller();
+    const decidedBy =
+      admin.kind === "firebase-owner"
+        ? admin.email
+        : admin.kind === "local-admin"
+          ? admin.username
+          : (admin.email ?? "admin");
+    const updated = await decideServerAfterSalesRequest({
+      orderId: data.orderId,
+      decision: data.decision,
+      ...(data.admin_note ? { admin_note: data.admin_note } : {}),
+      decidedBy,
+    });
     return { ok: true, order: updated };
   });
 
@@ -325,6 +400,7 @@ export const saveAdminAlertSettings = createServerFn({ method: "POST" })
       .object({
         notify_email: z.string().trim().max(255),
         notify_whatsapp: z.string().trim().max(20),
+        webhook_url: webhookUrlSchema.default(""),
         email_on: z.boolean(),
         whatsapp_on: z.boolean(),
       })
@@ -334,7 +410,7 @@ export const saveAdminAlertSettings = createServerFn({ method: "POST" })
     const [{ authenticateAdminCaller, hasSupabaseServerConfig }, { saveServerAlertSettings }] =
       await Promise.all([import("@/lib/admin-session.server"), import("@/lib/orders.server")]);
     await authenticateAdminCaller();
-    const saved = saveServerAlertSettings(data);
+    const saved = await saveServerAlertSettings(data);
     if (hasSupabaseServerConfig()) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

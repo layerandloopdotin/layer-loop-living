@@ -262,6 +262,48 @@ function mapDocToOrderRecord(raw: Record<string, unknown>, id: string): OrderRec
     awb: typeof raw["awb"] === "string" ? raw["awb"] : null,
     invoice_url: typeof raw["invoiceUrl"] === "string" ? raw["invoiceUrl"] : null,
     note: typeof raw["note"] === "string" ? raw["note"] : null,
+    cancellation:
+      raw["cancellation"] && typeof raw["cancellation"] === "object"
+        ? (() => {
+            const c = raw["cancellation"] as Record<string, unknown>;
+            return {
+              cancelled_by: c["cancelledBy"] === "admin" ? "admin" : "customer",
+              reason: String(c["reason"] ?? ""),
+              comment: String(c["comment"] ?? ""),
+              cancelled_at: String(c["cancelledAt"] ?? ""),
+            };
+          })()
+        : null,
+    after_sales_request:
+      raw["afterSalesRequest"] && typeof raw["afterSalesRequest"] === "object"
+        ? (() => {
+            const r = raw["afterSalesRequest"] as Record<string, unknown>;
+            return {
+              id: String(r["id"] ?? ""),
+              kind: r["kind"] === "replace" ? "replace" : "return",
+              status:
+                r["status"] === "accepted" || r["status"] === "declined" ? r["status"] : "pending",
+              reason: String(r["reason"] ?? ""),
+              comment: String(r["comment"] ?? ""),
+              item_names: Array.isArray(r["itemNames"]) ? (r["itemNames"] as string[]) : [],
+              media: Array.isArray(r["media"])
+                ? (r["media"] as Record<string, unknown>[]).map((m) => ({
+                    id: String(m["id"] ?? ""),
+                    file_name: String(m["fileName"] ?? ""),
+                    url: String(m["url"] ?? ""),
+                    name: String(m["name"] ?? ""),
+                    kind: m["kind"] === "video" ? "video" : "image",
+                    mime_type: String(m["mimeType"] ?? ""),
+                    size_bytes: Number(m["sizeBytes"] ?? 0),
+                  }))
+                : [],
+              requested_at: String(r["requestedAt"] ?? ""),
+              decided_at: typeof r["decidedAt"] === "string" ? r["decidedAt"] : null,
+              decided_by: typeof r["decidedBy"] === "string" ? r["decidedBy"] : null,
+              admin_note: typeof r["adminNote"] === "string" ? r["adminNote"] : null,
+            };
+          })()
+        : null,
     created_at: tsToIso(raw["createdAt"]),
     updated_at: tsToIso(raw["updatedAt"]),
   };
@@ -416,7 +458,7 @@ export function subscribeAdminNotificationsFromFirestore(
   if (!ctx || !user || !user.emailVerified) return () => {};
   const q = query(
     collection(ctx.db, "adminNotifications"),
-    where("kind", "in", ["order", "custom"]),
+    where("kind", "in", ["order", "custom", "return", "cancel"]),
     orderBy("createdAt", "desc"),
     limit(50),
   );
@@ -425,9 +467,12 @@ export function subscribeAdminNotificationsFromFirestore(
     (snap) => {
       const list: AdminNotificationRecord[] = snap.docs.map((d) => {
         const raw = d.data();
+        const k = raw["kind"];
+        const kind: AdminNotificationRecord["kind"] =
+          k === "custom" || k === "return" || k === "cancel" ? k : "order";
         return {
           id: d.id,
-          kind: raw["kind"] === "custom" ? "custom" : "order",
+          kind,
           ref_id: String(raw["orderId"] ?? ""),
           order_number: String(raw["orderNumber"] ?? ""),
           title: String(raw["title"] ?? "New order"),
@@ -455,7 +500,7 @@ export async function markFirestoreNotificationsRead(): Promise<void> {
   try {
     const q = query(
       collection(ctx.db, "adminNotifications"),
-      where("kind", "in", ["order", "custom"]),
+      where("kind", "in", ["order", "custom", "return", "cancel"]),
       where("read", "==", false),
       limit(50),
     );
@@ -485,11 +530,76 @@ export async function saveAdminAlertSettingsToFirestore(
     await setDoc(doc(ctx.db, "adminSettings", "alerts"), {
       notifyEmail: settings.notify_email.slice(0, 255),
       notifyWhatsapp: settings.notify_whatsapp.slice(0, 20),
+      webhookUrl: (settings.webhook_url ?? "").slice(0, 500),
       emailOn: settings.email_on,
       whatsappOn: settings.whatsapp_on,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, "adminSettings/alerts");
+  }
+}
+
+export async function syncOrderCancellationToFirestore(order: OrderRecord): Promise<void> {
+  const ctx = ensureClient();
+  const user = ctx?.auth.currentUser;
+  if (!ctx || !user || !user.emailVerified || !order.cancellation) return;
+  const cleanId = order.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+  const ref = doc(ctx.db, "orders", cleanId);
+  const snap = await getDoc(ref).catch(() => null);
+  if (!snap || !snap.exists()) return;
+  try {
+    await updateDoc(ref, {
+      status: "cancelled",
+      cancellation: {
+        cancelledBy: order.cancellation.cancelled_by,
+        reason: order.cancellation.reason.slice(0, 120),
+        comment: order.cancellation.comment.slice(0, 500),
+        cancelledAt: order.cancellation.cancelled_at.slice(0, 60),
+      },
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${cleanId}`);
+  }
+}
+
+export async function syncOrderAfterSalesToFirestore(order: OrderRecord): Promise<void> {
+  const ctx = ensureClient();
+  const user = ctx?.auth.currentUser;
+  if (!ctx || !user || !user.emailVerified || !order.after_sales_request) return;
+  const cleanId = order.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+  const ref = doc(ctx.db, "orders", cleanId);
+  const snap = await getDoc(ref).catch(() => null);
+  if (!snap || !snap.exists()) return;
+  const r = order.after_sales_request;
+  try {
+    await updateDoc(ref, {
+      status: order.status,
+      afterSalesRequest: {
+        id: r.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128),
+        kind: r.kind,
+        status: r.status,
+        reason: r.reason.slice(0, 120),
+        comment: r.comment.slice(0, 1000),
+        itemNames: r.item_names.slice(0, 25),
+        media: r.media.slice(0, 6).map((m) => ({
+          id: m.id,
+          fileName: m.file_name,
+          url: `/api/after-sales/media/${m.file_name}`,
+          name: m.name.slice(0, 120),
+          kind: m.kind,
+          mimeType: m.mime_type,
+          sizeBytes: m.size_bytes,
+        })),
+        requestedAt: r.requested_at.slice(0, 60),
+        decidedAt: r.decided_at ? r.decided_at.slice(0, 60) : null,
+        decidedBy: r.decided_by ? r.decided_by.slice(0, 120) : null,
+        adminNote: r.admin_note ? r.admin_note.slice(0, 500) : null,
+      },
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${cleanId}`);
   }
 }

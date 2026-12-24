@@ -20,7 +20,7 @@ import { setWorld } from "@/lib/world";
 import { shop, useShop } from "@/lib/shop";
 import { useSite } from "@/lib/site";
 
-/** Desktop hover dropdown: opens after a short pause, closes when the pointer leaves. */
+/** Desktop hover dropdown: unfolds smoothly on open and folds shut cleanly on close. */
 export function HoverMenu({
   trigger,
   children,
@@ -32,31 +32,55 @@ export function HoverMenu({
   align?: "left" | "right";
   width?: string;
 }) {
+  const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
-  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const exitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   const enter = () => {
-    clearTimeout(t.current);
-    t.current = setTimeout(() => setOpen(true), 120);
+    clearTimeout(openTimer.current);
+    clearTimeout(exitTimer.current);
+    openTimer.current = setTimeout(() => {
+      setMounted(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
+    }, 90);
   };
+
+  const closeNow = () => {
+    clearTimeout(openTimer.current);
+    clearTimeout(exitTimer.current);
+    setOpen(false);
+    exitTimer.current = setTimeout(() => setMounted(false), 190);
+  };
+
   const leave = () => {
-    clearTimeout(t.current);
-    t.current = setTimeout(() => setOpen(false), 180);
+    clearTimeout(openTimer.current);
+    openTimer.current = setTimeout(closeNow, 150);
   };
-  useEffect(() => () => clearTimeout(t.current), []);
+
+  useEffect(
+    () => () => {
+      clearTimeout(openTimer.current);
+      clearTimeout(exitTimer.current);
+    },
+    [],
+  );
+
   return (
     <div
       className="relative inline-flex items-center"
       onMouseEnter={enter}
       onMouseLeave={leave}
-      onClick={() => setOpen(false)}
+      onClick={closeNow}
     >
       {trigger}
-      {open && (
+      {mounted && (
         <div
           className={`absolute top-full z-50 hidden pt-3 md:block ${align === "right" ? "right-0" : "left-0"}`}
         >
           <div
-            className={`${width} rounded-xl border bg-background p-4 text-foreground shadow-xl animate-in fade-in slide-in-from-top-1 duration-150`}
+            data-open={open ? "true" : "false"}
+            className={`nav-dropdown ${width} rounded-xl border bg-background p-4 text-foreground shadow-xl`}
           >
             {children}
           </div>
@@ -68,36 +92,45 @@ export function HoverMenu({
 
 export function ProductsPanel() {
   const site = useSite();
-  const tile = (w: World, label: string, line: string) => {
+  const tile = (w: World, label: string, line: string, delay: number) => {
     const items = inWorld(site.products, w).slice(0, 6);
     const cats = worldCategories(site.categories, site.products, w);
     return (
-      <div className={`min-w-0 rounded-xl p-3 ${w === "culture" ? "bg-pop-blue/10" : "bg-muted"}`}>
+      <div
+        style={{ animationDelay: `${delay}ms` }}
+        className={`nav-panel-in min-w-0 rounded-xl p-3 ${w === "culture" ? "bg-pop-blue/10" : "bg-muted"}`}
+      >
         <Link
           to="/products"
           search={{ world: w }}
           onClick={() => setWorld(w)}
-          className="flex items-baseline justify-between"
+          className="group/hdr flex items-baseline justify-between"
         >
           <span className="font-display text-lg font-extrabold uppercase">{label}</span>
-          <span className="text-xs underline">Shop all</span>
+          <span className="text-xs underline underline-offset-2 transition-opacity group-hover/hdr:opacity-75">
+            Shop all
+          </span>
         </Link>
         <p className="text-xs text-muted-foreground">{line}</p>
-        <div className="mt-3 flex snap-x gap-2 overflow-x-auto pb-2">
+        <div className="mt-3 flex snap-x gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
           {items.map((p) => (
             <Link
               key={p.slug}
               to="/product/$slug"
               params={{ slug: p.slug }}
-              className="w-24 shrink-0 snap-start"
+              className="group/item w-24 shrink-0 snap-start"
             >
-              <img
-                src={p.image}
-                alt={p.name}
-                loading="lazy"
-                className="aspect-square w-full rounded-lg object-cover"
-              />
-              <p className="mt-1 truncate text-[11px] font-semibold">{p.name}</p>
+              <div className="overflow-hidden rounded-lg">
+                <img
+                  src={p.image}
+                  alt={p.name}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover transition-transform duration-300 ease-out group-hover/item:scale-105"
+                />
+              </div>
+              <p className="mt-1 truncate text-[11px] font-semibold transition-colors group-hover/item:text-primary-foreground/80">
+                {p.name}
+              </p>
             </Link>
           ))}
         </div>
@@ -108,7 +141,7 @@ export function ProductsPanel() {
               to="/products"
               search={{ world: w, category: c.name }}
               onClick={() => setWorld(w)}
-              className="rounded-full border bg-background px-2.5 py-0.5 text-[11px] hover:border-foreground"
+              className="btn-tactile rounded-full border bg-background px-2.5 py-0.5 text-[11px] hover:border-foreground"
             >
               {c.name}
             </Link>
@@ -119,8 +152,8 @@ export function ProductsPanel() {
   };
   return (
     <div className="grid grid-cols-2 gap-3">
-      {tile("space", "Space", "Lighting, vases & living objects")}
-      {tile("culture", "Culture", "Collectibles & quirky desk pieces")}
+      {tile("space", "Space", "Lighting, vases & living objects", 30)}
+      {tile("culture", "Culture", "Collectibles & quirky desk pieces", 90)}
     </div>
   );
 }
@@ -323,7 +356,7 @@ export function HeaderSearch({ open, setOpen }: { open: boolean; setOpen: (v: bo
         type="button"
         aria-label="Search"
         onClick={() => setOpen(true)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink-line text-ink-foreground transition-colors hover:border-ink-foreground"
+        className="btn-tactile inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-ink-line text-ink-foreground transition-colors hover:border-ink-foreground"
       >
         <Search className="h-4 w-4" />
       </button>
@@ -337,10 +370,7 @@ export function HeaderSearch({ open, setOpen }: { open: boolean; setOpen: (v: bo
     setQ("");
   };
   return (
-    <div
-      ref={box}
-      className="relative min-w-0 flex-1 animate-in fade-in slide-in-from-right-4 duration-200"
-    >
+    <div ref={box} className="search-expand-in relative min-w-0 flex-1">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -348,7 +378,7 @@ export function HeaderSearch({ open, setOpen }: { open: boolean; setOpen: (v: bo
           navigate({ to: "/products", search: { q: q.trim() } });
           close();
         }}
-        className="flex items-center gap-2 rounded-full border border-ink-line bg-ink px-4 py-2"
+        className="flex items-center gap-2 rounded-full border border-ink-line bg-ink px-4 py-2 transition-colors focus-within:border-ink-foreground/70"
       >
         <Search className="h-4 w-4 shrink-0 text-ink-muted" />
         <input
@@ -359,12 +389,17 @@ export function HeaderSearch({ open, setOpen }: { open: boolean; setOpen: (v: bo
           aria-label="Search products"
           className="min-w-0 flex-1 bg-transparent text-sm text-ink-foreground outline-none placeholder:text-ink-muted"
         />
-        <button type="button" aria-label="Close search" onClick={close}>
-          <X className="h-4 w-4 text-ink-muted" />
+        <button
+          type="button"
+          aria-label="Close search"
+          onClick={close}
+          className="btn-tactile cursor-pointer text-ink-muted transition-colors hover:text-ink-foreground"
+        >
+          <X className="h-4 w-4" />
         </button>
       </form>
       {term && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 rounded-xl border bg-background p-3 text-foreground shadow-xl">
+        <div className="search-results-in absolute left-0 right-0 top-full z-50 mt-2 rounded-xl border bg-background p-3 text-foreground shadow-xl">
           {cats.length + spaces.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-2">
               {cats.map((c) => (

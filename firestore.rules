@@ -89,6 +89,38 @@ service cloud.firestore {
         && addr.pin is string && addr.pin.size() == 6 && addr.pin.matches('^[1-9][0-9]{5}$');
     }
 
+    function isValidCancellation(c) {
+      return c is map
+        && c.keys().hasAll(['cancelledBy', 'reason', 'comment', 'cancelledAt'])
+        && c.keys().hasOnly(['cancelledBy', 'reason', 'comment', 'cancelledAt'])
+        && c.cancelledBy is string && c.cancelledBy in ['customer', 'admin']
+        && c.reason is string && c.reason.size() >= 2 && c.reason.size() <= 120
+        && c.comment is string && c.comment.size() <= 500
+        && c.cancelledAt is string && c.cancelledAt.size() <= 60;
+    }
+
+    function isValidAfterSalesRequest(r) {
+      return r is map
+        && r.keys().hasAll([
+          'id', 'kind', 'status', 'reason', 'comment', 'itemNames', 'media', 'requestedAt'
+        ])
+        && r.keys().hasOnly([
+          'id', 'kind', 'status', 'reason', 'comment', 'itemNames', 'media',
+          'requestedAt', 'decidedAt', 'decidedBy', 'adminNote'
+        ])
+        && isValidId(r.id)
+        && r.kind is string && r.kind in ['return', 'replace']
+        && r.status is string && r.status in ['pending', 'accepted', 'declined']
+        && r.reason is string && r.reason.size() >= 2 && r.reason.size() <= 120
+        && r.comment is string && r.comment.size() >= 10 && r.comment.size() <= 1000
+        && r.itemNames is list && r.itemNames.size() >= 1 && r.itemNames.size() <= 25
+        && r.media is list && r.media.size() >= 1 && r.media.size() <= 6 && r.media[0] is map
+        && r.requestedAt is string && r.requestedAt.size() <= 60
+        && (!('decidedAt' in r) || r.decidedAt == null || (r.decidedAt is string && r.decidedAt.size() <= 60))
+        && (!('decidedBy' in r) || r.decidedBy == null || (r.decidedBy is string && r.decidedBy.size() <= 120))
+        && (!('adminNote' in r) || r.adminNote == null || (r.adminNote is string && r.adminNote.size() <= 500));
+    }
+
     function isValidOrder(data, orderId) {
       return data.keys().hasAll([
           'id', 'number', 'userId', 'customerEmail', 'customerName', 'customerPhone',
@@ -101,7 +133,7 @@ service cloud.firestore {
           'items', 'shippingAddress', 'billingAddress', 'billingSameAsShipping',
           'subtotal', 'discount', 'shipping', 'total', 'couponCode', 'paymentMethod',
           'paymentStatus', 'whatsappOptIn', 'status', 'confirmedAt', 'courier', 'awb',
-          'invoiceUrl', 'note', 'createdAt', 'updatedAt'
+          'invoiceUrl', 'note', 'cancellation', 'afterSalesRequest', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.id == orderId
@@ -131,6 +163,8 @@ service cloud.firestore {
         && (!('awb' in data) || (data.awb is string && data.awb.size() <= 80))
         && (!('invoiceUrl' in data) || (data.invoiceUrl is string && data.invoiceUrl.size() <= 500))
         && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && (!('cancellation' in data) || data.cancellation == null || isValidCancellation(data.cancellation))
+        && (!('afterSalesRequest' in data) || data.afterSalesRequest == null || isValidAfterSalesRequest(data.afterSalesRequest))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -148,7 +182,7 @@ service cloud.firestore {
         ])
         && isValidId(data.id)
         && data.id == notifId
-        && data.kind is string && data.kind in ['order', 'custom']
+        && data.kind is string && data.kind in ['order', 'custom', 'return', 'cancel']
         && isValidId(data.orderId)
         && data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
@@ -165,9 +199,10 @@ service cloud.firestore {
 
     function isValidAdminAlertSettings(data) {
       return data.keys().hasAll(['notifyEmail', 'notifyWhatsapp', 'emailOn', 'whatsappOn', 'updatedAt'])
-        && data.keys().hasOnly(['notifyEmail', 'notifyWhatsapp', 'emailOn', 'whatsappOn', 'updatedAt'])
+        && data.keys().hasOnly(['notifyEmail', 'notifyWhatsapp', 'webhookUrl', 'emailOn', 'whatsappOn', 'updatedAt'])
         && data.notifyEmail is string && data.notifyEmail.size() <= 255
         && data.notifyWhatsapp is string && data.notifyWhatsapp.size() <= 20
+        && (!('webhookUrl' in data) || (data.webhookUrl is string && data.webhookUrl.size() <= 500))
         && data.emailOn is bool
         && data.whatsappOn is bool
         && data.updatedAt is timestamp;
@@ -225,21 +260,37 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId)
-        && isAdmin()
         && isValidOrder(incoming(), orderId)
         && incoming().id == existing().id
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'paymentStatus', 'confirmedAt', 'courier', 'awb', 'invoiceUrl', 'note', 'updatedAt'
-        ]);
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'paymentStatus', 'confirmedAt', 'courier', 'awb', 'invoiceUrl',
+            'note', 'cancellation', 'afterSalesRequest', 'updatedAt'
+          ]))
+          || (isVerifiedEmail()
+            && existing().userId == request.auth.uid
+            && existing().status in ['in_production', 'quality_check']
+            && incoming().status == 'cancelled'
+            && 'cancellation' in incoming()
+            && incoming().cancellation.cancelledBy == 'customer'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellation', 'updatedAt']))
+          || (isVerifiedEmail()
+            && existing().userId == request.auth.uid
+            && existing().status == 'delivered'
+            && incoming().status in ['return_requested', 'replacement']
+            && 'afterSalesRequest' in incoming()
+            && incoming().afterSalesRequest.status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'afterSalesRequest', 'updatedAt']))
+        );
       allow delete: if false;
     }
 
     match /adminNotifications/{notifId} {
       allow get: if isValidId(notifId) && isAdmin();
-      allow list: if isAdmin() && resource.data.kind in ['order', 'custom'];
+      allow list: if isAdmin() && resource.data.kind in ['order', 'custom', 'return', 'cancel'];
       allow create: if isValidId(notifId)
         && isVerifiedEmail()
         && isValidAdminNotification(incoming(), notifId)
@@ -272,7 +323,7 @@ service cloud.firestore {
         && isValidAdminAlertSettings(incoming())
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'notifyEmail', 'notifyWhatsapp', 'emailOn', 'whatsappOn', 'updatedAt'
+          'notifyEmail', 'notifyWhatsapp', 'webhookUrl', 'emailOn', 'whatsappOn', 'updatedAt'
         ]);
       allow delete: if false;
     }

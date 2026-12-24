@@ -45,11 +45,13 @@ import { Route as AuthenticatedAdminLoginRouteImport } from './routes/_authentic
 import { Route as AuthenticatedAdminOrdersRouteImport } from './routes/_authenticated/admin.orders'
 import { Route as AuthenticatedAdminReviewsRouteImport } from './routes/_authenticated/admin.reviews'
 import { Route as AuthenticatedAdminTaxonomyRouteImport } from './routes/_authenticated/admin.taxonomy'
+import { Route as ApiAfterSalesUploadRouteImport } from './routes/api/after-sales/upload'
 import { Route as AuthenticatedAccountOrdersIndexRouteImport } from './routes/_authenticated/account.orders.index'
 import { Route as AuthenticatedAccountOrdersIdRouteImport } from './routes/_authenticated/account.orders.$id'
 import { Route as AuthenticatedAdminContentKeyRouteImport } from './routes/_authenticated/admin.content.$key'
 import { Route as AuthenticatedAdminProductsIndexRouteImport } from './routes/_authenticated/admin.products.index'
 import { Route as AuthenticatedAdminProductsIdRouteImport } from './routes/_authenticated/admin.products.$id'
+import { Route as ApiAfterSalesMediaSplatRouteImport } from './routes/api/after-sales/media/$'
 import { Route as ApiPublicMediaSplatRouteImport } from './routes/api/public/media/$'
 import { Route as ApiPublicReviewMediaSplatRouteImport } from './routes/api/public/review-media/$'
 
@@ -244,6 +246,11 @@ const AuthenticatedAdminTaxonomyRoute =
     path: '/taxonomy',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiAfterSalesUploadRoute = ApiAfterSalesUploadRouteImport.update({
+  id: '/api/after-sales/upload',
+  path: '/api/after-sales/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAccountOrdersIndexRoute =
   AuthenticatedAccountOrdersIndexRouteImport.update({
     id: '/orders/',
@@ -274,6 +281,11 @@ const AuthenticatedAdminProductsIdRoute =
     path: '/products/$id',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiAfterSalesMediaSplatRoute = ApiAfterSalesMediaSplatRouteImport.update({
+  id: '/api/after-sales/media/$',
+  path: '/api/after-sales/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMediaSplatRoute = ApiPublicMediaSplatRouteImport.update({
   id: '/api/public/media/$',
   path: '/api/public/media/$',
@@ -320,11 +332,13 @@ export interface FileRoutesByFullPath {
   '/admin/orders': typeof AuthenticatedAdminOrdersRoute
   '/admin/reviews': typeof AuthenticatedAdminReviewsRoute
   '/admin/taxonomy': typeof AuthenticatedAdminTaxonomyRoute
+  '/api/after-sales/upload': typeof ApiAfterSalesUploadRoute
   '/account/': typeof AuthenticatedAccountIndexRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/account/orders/$id': typeof AuthenticatedAccountOrdersIdRoute
   '/admin/content/$key': typeof AuthenticatedAdminContentKeyRoute
   '/admin/products/$id': typeof AuthenticatedAdminProductsIdRoute
+  '/api/after-sales/media/$': typeof ApiAfterSalesMediaSplatRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/review-media/$': typeof ApiPublicReviewMediaSplatRoute
   '/account/orders/': typeof AuthenticatedAccountOrdersIndexRoute
@@ -362,11 +376,13 @@ export interface FileRoutesByTo {
   '/admin/orders': typeof AuthenticatedAdminOrdersRoute
   '/admin/reviews': typeof AuthenticatedAdminReviewsRoute
   '/admin/taxonomy': typeof AuthenticatedAdminTaxonomyRoute
+  '/api/after-sales/upload': typeof ApiAfterSalesUploadRoute
   '/account': typeof AuthenticatedAccountIndexRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/account/orders/$id': typeof AuthenticatedAccountOrdersIdRoute
   '/admin/content/$key': typeof AuthenticatedAdminContentKeyRoute
   '/admin/products/$id': typeof AuthenticatedAdminProductsIdRoute
+  '/api/after-sales/media/$': typeof ApiAfterSalesMediaSplatRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/review-media/$': typeof ApiPublicReviewMediaSplatRoute
   '/account/orders': typeof AuthenticatedAccountOrdersIndexRoute
@@ -408,11 +424,13 @@ export interface FileRoutesById {
   '/_authenticated/admin/orders': typeof AuthenticatedAdminOrdersRoute
   '/_authenticated/admin/reviews': typeof AuthenticatedAdminReviewsRoute
   '/_authenticated/admin/taxonomy': typeof AuthenticatedAdminTaxonomyRoute
+  '/api/after-sales/upload': typeof ApiAfterSalesUploadRoute
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/account/orders/$id': typeof AuthenticatedAccountOrdersIdRoute
   '/_authenticated/admin/content/$key': typeof AuthenticatedAdminContentKeyRoute
   '/_authenticated/admin/products/$id': typeof AuthenticatedAdminProductsIdRoute
+  '/api/after-sales/media/$': typeof ApiAfterSalesMediaSplatRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/review-media/$': typeof ApiPublicReviewMediaSplatRoute
   '/_authenticated/account/orders/': typeof AuthenticatedAccountOrdersIndexRoute
@@ -454,11 +472,13 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/reviews'
     | '/admin/taxonomy'
+    | '/api/after-sales/upload'
     | '/account/'
     | '/admin/'
     | '/account/orders/$id'
     | '/admin/content/$key'
     | '/admin/products/$id'
+    | '/api/after-sales/media/$'
     | '/api/public/media/$'
     | '/api/public/review-media/$'
     | '/account/orders/'
@@ -496,11 +516,13 @@ export interface FileRouteTypes {
     | '/admin/orders'
     | '/admin/reviews'
     | '/admin/taxonomy'
+    | '/api/after-sales/upload'
     | '/account'
     | '/admin'
     | '/account/orders/$id'
     | '/admin/content/$key'
     | '/admin/products/$id'
+    | '/api/after-sales/media/$'
     | '/api/public/media/$'
     | '/api/public/review-media/$'
     | '/account/orders'
@@ -541,11 +563,13 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/orders'
     | '/_authenticated/admin/reviews'
     | '/_authenticated/admin/taxonomy'
+    | '/api/after-sales/upload'
     | '/_authenticated/account/'
     | '/_authenticated/admin/'
     | '/_authenticated/account/orders/$id'
     | '/_authenticated/admin/content/$key'
     | '/_authenticated/admin/products/$id'
+    | '/api/after-sales/media/$'
     | '/api/public/media/$'
     | '/api/public/review-media/$'
     | '/_authenticated/account/orders/'
@@ -572,6 +596,8 @@ export interface RootRouteChildren {
   TradeRoute: typeof TradeRoute
   WishlistRoute: typeof WishlistRoute
   ProductSlugRoute: typeof ProductSlugRoute
+  ApiAfterSalesUploadRoute: typeof ApiAfterSalesUploadRoute
+  ApiAfterSalesMediaSplatRoute: typeof ApiAfterSalesMediaSplatRoute
   ApiPublicMediaSplatRoute: typeof ApiPublicMediaSplatRoute
   ApiPublicReviewMediaSplatRoute: typeof ApiPublicReviewMediaSplatRoute
 }
@@ -830,6 +856,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminTaxonomyRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/api/after-sales/upload': {
+      id: '/api/after-sales/upload'
+      path: '/api/after-sales/upload'
+      fullPath: '/api/after-sales/upload'
+      preLoaderRoute: typeof ApiAfterSalesUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/account/orders/': {
       id: '/_authenticated/account/orders/'
       path: '/orders'
@@ -864,6 +897,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/products/$id'
       preLoaderRoute: typeof AuthenticatedAdminProductsIdRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/api/after-sales/media/$': {
+      id: '/api/after-sales/media/$'
+      path: '/api/after-sales/media/$'
+      fullPath: '/api/after-sales/media/$'
+      preLoaderRoute: typeof ApiAfterSalesMediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/media/$': {
       id: '/api/public/media/$'
@@ -973,6 +1013,8 @@ const rootRouteChildren: RootRouteChildren = {
   TradeRoute: TradeRoute,
   WishlistRoute: WishlistRoute,
   ProductSlugRoute: ProductSlugRoute,
+  ApiAfterSalesUploadRoute: ApiAfterSalesUploadRoute,
+  ApiAfterSalesMediaSplatRoute: ApiAfterSalesMediaSplatRoute,
   ApiPublicMediaSplatRoute: ApiPublicMediaSplatRoute,
   ApiPublicReviewMediaSplatRoute: ApiPublicReviewMediaSplatRoute,
 }

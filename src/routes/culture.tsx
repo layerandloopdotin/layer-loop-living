@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { MarqueeStrip } from "@/components/marquee-strip";
 import { Page } from "@/components/site";
 import { CenterRail } from "@/components/center-rail";
@@ -11,6 +11,7 @@ import { styledTextProps } from "@/lib/cms-typography";
 import { img } from "@/lib/media";
 import { useSite } from "@/lib/site";
 import { setWorld } from "@/lib/world";
+import { useWorldTransition } from "@/components/motion";
 
 export const Route = createFileRoute("/culture")({
   head: () => ({
@@ -31,7 +32,16 @@ export const Route = createFileRoute("/culture")({
 });
 
 function CulturePage() {
-  useEffect(() => setWorld("culture"), []);
+  const { arrivingWorld, clearArrival } = useWorldTransition();
+  const [enteredFromBridge] = useState(() => arrivingWorld === "culture");
+  const fromBridge = arrivingWorld === "culture";
+  useEffect(() => {
+    setWorld("culture");
+    if (fromBridge) {
+      const id = window.setTimeout(() => clearArrival("culture"), 850);
+      return () => window.clearTimeout(id);
+    }
+  }, [fromBridge, clearArrival]);
   const site = useSite();
   const c = site.content("culture");
   const products = inWorld(site.products, "culture");
@@ -52,15 +62,21 @@ function CulturePage() {
 
   return (
     <Page>
-      <section className="relative h-[70svh] min-h-[460px] max-h-[760px] w-full overflow-hidden bg-ink text-ink-foreground">
+      <section
+        data-world-hero=""
+        className="relative h-[70svh] min-h-[460px] max-h-[760px] w-full overflow-hidden bg-ink text-ink-foreground"
+      >
         <img
           src={img(c.image)}
           alt={c.title}
-          className="absolute inset-0 h-full w-full object-cover"
+          className={`absolute inset-0 h-full w-full object-cover ${enteredFromBridge ? "" : "hero-settle-culture"}`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/25" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-6 pb-12 pt-16 md:px-12 md:pb-16">
-          <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="hero-text-rise flex flex-wrap items-center gap-3"
+            style={{ animationDelay: fromBridge ? "240ms" : "70ms" }}
+          >
             {c.eyebrow && (
               <p
                 {...styledTextProps(c, "eyebrow")}
@@ -80,26 +96,32 @@ function CulturePage() {
           </div>
           <h1
             {...styledTextProps(c, "title")}
-            className="mt-5 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.18] md:text-6xl md:leading-[1.14]"
+            className="hero-text-rise mt-5 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.18] md:text-6xl md:leading-[1.14]"
+            style={{ ...styledTextProps(c, "title").style, animationDelay: fromBridge ? "320ms" : "140ms" }}
           >
             {c.title}
           </h1>
           {c.text && (
             <p
               {...styledTextProps(c, "text")}
-              className="mt-5 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base"
+              className="hero-text-rise mt-5 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base"
+              style={{ ...styledTextProps(c, "text").style, animationDelay: fromBridge ? "400ms" : "220ms" }}
             >
               {c.text}
             </p>
           )}
-          <div className="mt-7">
+          <div
+            className="hero-text-rise mt-7"
+            style={{ animationDelay: fromBridge ? "480ms" : "300ms" }}
+          >
             <Link
               to="/products"
               search={{ world: "culture" }}
               {...styledTextProps(c, "ctaLabel")}
-              className="inline-flex items-center gap-2 rounded-full bg-pop-blue px-6 py-3 text-sm font-semibold text-pop-blue-foreground transition-transform hover:scale-[1.02]"
+              className="btn-tactile group inline-flex items-center gap-2 rounded-full bg-pop-blue px-6 py-3 text-sm font-semibold text-pop-blue-foreground hover:scale-[1.02]"
             >
-              {c.ctaLabel || "Shop all Culture"} <ArrowRight className="h-4 w-4" />
+              {c.ctaLabel || "Shop all Culture"}{" "}
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>
@@ -233,14 +255,16 @@ function CulturePage() {
               {c.livingTitle}
             </h2>
           </div>
-          <img
-            src={img(c.showcase)}
-            alt={c.livingTitle}
-            loading="lazy"
-            width={1600}
-            height={832}
-            className="mt-8 h-[60svh] min-h-[340px] w-full object-cover md:mt-10"
-          />
+          <div className="mx-auto mt-8 max-w-7xl px-4 md:mt-10 md:px-6">
+            <img
+              src={img(c.showcase)}
+              alt={c.livingTitle}
+              loading="lazy"
+              width={1600}
+              height={768}
+              className="aspect-[25/12] w-full rounded-2xl object-cover"
+            />
+          </div>
         </section>
       )}
 

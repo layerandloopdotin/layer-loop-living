@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { MarqueeStrip } from "@/components/marquee-strip";
 import { Page, ProductCard } from "@/components/site";
 import { InstagramStrip } from "@/components/instagram-strip";
@@ -10,6 +10,7 @@ import { styledTextProps } from "@/lib/cms-typography";
 import { setWorld } from "@/lib/world";
 import { img } from "@/lib/media";
 import { useSite } from "@/lib/site";
+import { useWorldTransition } from "@/components/motion";
 
 export const Route = createFileRoute("/space")({
   head: () => ({
@@ -33,7 +34,16 @@ export const Route = createFileRoute("/space")({
 });
 
 function SpacePage() {
-  useEffect(() => setWorld("space"), []);
+  const { arrivingWorld, clearArrival } = useWorldTransition();
+  const [enteredFromBridge] = useState(() => arrivingWorld === "space");
+  const fromBridge = arrivingWorld === "space";
+  useEffect(() => {
+    setWorld("space");
+    if (fromBridge) {
+      const id = window.setTimeout(() => clearArrival("space"), 950);
+      return () => window.clearTimeout(id);
+    }
+  }, [fromBridge, clearArrival]);
   const site = useSite();
   const s = site.content("space");
   const c = site.content("home");
@@ -44,44 +54,54 @@ function SpacePage() {
 
   return (
     <Page>
-      <section className="relative h-[70svh] min-h-[460px] max-h-[760px] w-full overflow-hidden bg-ink text-ink-foreground">
+      <section
+        data-world-hero=""
+        className="relative h-[70svh] min-h-[460px] max-h-[760px] w-full overflow-hidden bg-ink text-ink-foreground"
+      >
         <img
           src={img(s.image)}
           alt={s.title}
-          className="absolute inset-0 h-full w-full object-cover"
+          className={`absolute inset-0 h-full w-full object-cover ${enteredFromBridge ? "" : "hero-settle-space"}`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/25" />
         <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-6 pb-12 pt-16 md:px-12 md:pb-16">
           {s.eyebrow && (
             <p
               {...styledTextProps(s, "eyebrow")}
-              className="text-xs font-bold uppercase tracking-[0.25em] text-primary"
+              className="hero-text-rise text-xs font-bold uppercase tracking-[0.25em] text-primary"
+              style={{ ...styledTextProps(s, "eyebrow").style, animationDelay: fromBridge ? "260ms" : "80ms" }}
             >
               {s.eyebrow}
             </p>
           )}
           <h1
             {...styledTextProps(s, "title")}
-            className="mt-3 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.08] md:text-6xl"
+            className="hero-text-rise mt-3 max-w-3xl font-display text-4xl font-extrabold uppercase leading-[1.08] md:text-6xl"
+            style={{ ...styledTextProps(s, "title").style, animationDelay: fromBridge ? "340ms" : "150ms" }}
           >
             {s.title}
           </h1>
           {s.text && (
             <p
               {...styledTextProps(s, "text")}
-              className="mt-4 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base"
+              className="hero-text-rise mt-4 max-w-xl text-sm leading-relaxed text-ink-foreground/85 md:text-base"
+              style={{ ...styledTextProps(s, "text").style, animationDelay: fromBridge ? "420ms" : "230ms" }}
             >
               {s.text}
             </p>
           )}
-          <div className="mt-7">
+          <div
+            className="hero-text-rise mt-7"
+            style={{ animationDelay: fromBridge ? "500ms" : "310ms" }}
+          >
             <Link
               to="/products"
               search={{ world: "space" }}
               {...styledTextProps(s, "ctaLabel")}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.02]"
+              className="btn-tactile group inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:scale-[1.02]"
             >
-              {s.ctaLabel || "Shop Space"} <ArrowRight className="h-4 w-4" />
+              {s.ctaLabel || "Shop Space"}{" "}
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>
@@ -213,14 +233,16 @@ function SpacePage() {
           </h2>
         </div>
         {livingImage && (
-          <img
-            src={img(livingImage)}
-            alt={livingTitle}
-            loading="lazy"
-            width={1600}
-            height={832}
-            className="mt-8 h-[60svh] min-h-[340px] w-full object-cover md:mt-10"
-          />
+          <div className="mx-auto mt-8 max-w-7xl px-4 md:mt-10 md:px-6">
+            <img
+              src={img(livingImage)}
+              alt={livingTitle}
+              loading="lazy"
+              width={1600}
+              height={768}
+              className="aspect-[25/12] w-full rounded-2xl object-cover"
+            />
+          </div>
         )}
       </section>
       <InstagramStrip />

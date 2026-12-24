@@ -3,14 +3,16 @@ import { toast } from "sonner";
 import { notifyNewRequest } from "@/lib/notify.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { CheckCircle2, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice } from "@/lib/currency";
 import { useSite, waHref } from "@/lib/site";
 import {
   inTab,
+  orderAcceptanceState,
   ORDER_TABS,
-  statusChip,
   STATUS_LABEL,
+  type AfterSalesRequest,
   type OrderItem,
   type OrderRecord,
   type OrderTab,
@@ -21,38 +23,61 @@ import { myRequestsQuery } from "@/lib/account-requests";
 import { CustomProgress } from "@/components/account/custom-progress";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/_authenticated/account/orders/")({ component: Orders, head: () => ({ meta: [{ title: "My orders & custom requests | Layer & Loop" }, { name: "description", content: "Track your Layer & Loop orders, advance-paid custom designs and final quotes." }, { property: "og:title", content: "My orders | Layer & Loop" }, { property: "og:description", content: "Your orders and custom design quotes." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }) });
+export const Route = createFileRoute("/_authenticated/account/orders/")({
+  component: Orders,
+  head: () => ({
+    meta: [
+      { title: "My orders & custom requests | Layer & Loop" },
+      { name: "description", content: "Track your Layer & Loop orders, acceptance status, invoices, returns and custom quotes." },
+      { property: "og:title", content: "My orders | Layer & Loop" },
+      { property: "og:description", content: "Your orders and custom design quotes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+});
+
+type OrderRow = {
+  id: string;
+  number: string;
+  status: string;
+  confirmed_at: string | null;
+  items: OrderItem[];
+  total: number;
+  created_at: string;
+  after_sales_request?: AfterSalesRequest | null;
+};
 
 function Orders() {
   const [tab, setTab] = useState<OrderTab>("all");
   const q = useQuery({
     queryKey: ["my-orders"],
+    refetchInterval: 15_000,
     queryFn: async () => {
       const [srv, fsRows, sbRes] = await Promise.all([
         listCustomerOrders().catch(() => [] as OrderRecord[]),
         fetchMyOrdersFromFirestore().catch(() => [] as OrderRecord[]),
         supabase
           .from("orders")
-          .select("id, number, status, items, total, created_at")
+          .select("id, number, status, confirmed_at, items, total, created_at")
           .order("created_at", { ascending: false })
           .then(
             (r) => r.data ?? [],
             () => [],
           ),
       ]);
-      const map = new Map<
-        string,
-        { id: string; number: string; status: string; items: OrderItem[]; total: number; created_at: string }
-      >();
+      const map = new Map<string, OrderRow>();
       for (const o of [...srv, ...fsRows]) {
         if (!map.has(o.id)) {
           map.set(o.id, {
             id: o.id,
             number: o.number,
             status: o.status,
+            confirmed_at: o.confirmed_at ?? null,
             items: o.items,
             total: o.total,
             created_at: o.created_at,
+            after_sales_request: o.after_sales_request ?? null,
           });
         }
       }
@@ -62,6 +87,7 @@ function Orders() {
             id: row.id,
             number: row.number,
             status: row.status,
+            confirmed_at: row.confirmed_at ?? null,
             items: (row.items as OrderItem[]) ?? [],
             total: Number(row.total ?? 0),
             created_at: row.created_at,
@@ -83,19 +109,46 @@ function Orders() {
       {q.isPending && <p className="mt-6 text-sm text-muted-foreground">Loading…</p>}
       {q.data && list.length === 0 && <div className="mt-6 rounded-xl bg-card p-8 text-center text-sm text-muted-foreground">No orders here yet. <Link to="/products" className="underline">Start shopping</Link></div>}
       <ul className="mt-6 space-y-4">
-        {list.map((o) => { const items = o.items as OrderItem[]; return (
-          <li key={o.id}>
-            <Link to="/account/orders/$id" params={{ id: o.id }} className="flex items-center gap-4 rounded-xl border border-border p-4 transition-colors hover:border-foreground">
-              <div className="flex -space-x-3">{items.slice(0, 3).map((it, i) => it.image ? <img key={i} src={it.image} alt="" className="h-14 w-14 rounded-lg border-2 border-background object-cover" /> : <span key={i} className="h-14 w-14 rounded-lg border-2 border-background bg-muted" />)}</div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">#{o.number}</p>
-                <p className="truncate text-xs text-muted-foreground">{items.map((i) => i.name).join(", ")}</p>
-                <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })} · {formatPrice(Number(o.total))}</p>
-              </div>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${statusChip(o.status)}`}>{STATUS_LABEL[o.status] ?? o.status}</span>
-            </Link>
-          </li>
-        ); })}
+        {list.map((o) => {
+          const items = o.items as OrderItem[];
+          const acceptance = orderAcceptanceState(o);
+          return (
+            <li key={o.id}>
+              <Link to="/account/orders/$id" params={{ id: o.id }} className="flex flex-wrap items-center gap-4 rounded-xl border border-border p-4 transition-colors hover:border-foreground">
+                <div className="flex -space-x-3">{items.slice(0, 3).map((it, i) => it.image ? <img key={i} src={it.image} alt="" className="h-14 w-14 rounded-lg border-2 border-background object-cover" /> : <span key={i} className="h-14 w-14 rounded-lg border-2 border-background bg-muted" />)}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm">
+                    <p className="font-mono font-semibold tabular-nums">#{o.number}</p>
+                    <span className="text-muted-foreground">·</span>
+                    {acceptance === "accepted" ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Accepted
+                      </span>
+                    ) : acceptance === "pending" ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        <Clock className="h-3.5 w-3.5" /> Awaiting acceptance
+                      </span>
+                    ) : (
+                      <span className="text-xs font-medium text-destructive">Cancelled</span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{items.map((i) => i.name).join(", ")}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {new Date(o.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })} · {formatPrice(Number(o.total))}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-0.5 text-right">
+                  <span className="shrink-0 text-xs font-semibold text-foreground">{STATUS_LABEL[o.status] ?? o.status}</span>
+                  {o.after_sales_request && (
+                    <span className="text-[11px] text-muted-foreground">
+                      {o.after_sales_request.kind === "replace" ? "Replacement" : "Return"} {o.after_sales_request.status}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       <CustomRequests />
     </div>

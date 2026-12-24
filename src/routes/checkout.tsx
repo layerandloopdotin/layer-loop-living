@@ -190,8 +190,15 @@ function Checkout() {
           method,
           whatsappOptIn,
           total: t.total,
+          subtotal: t.subtotal,
+          discount: t.discount,
+          shipping: t.shipping,
           coupon: cq.data?.ok ? cq.data.code : undefined,
           items: orderItems,
+          customerChannels: res.customerChannels ?? [],
+          emailProvider: res.delivery?.emailProvider ?? "none",
+          whatsappProvider: res.delivery?.whatsappProvider ?? "none",
+          createdAt: res.order.created_at,
         }),
       );
       navigate({ to: "/payment" });

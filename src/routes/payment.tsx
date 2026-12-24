@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Loader2, Lock, MessageCircle } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Lock, Mail, MessageCircle } from "lucide-react";
 import { Page } from "@/components/site";
+import { OrderInvoiceButton } from "@/components/order-invoice";
+import type { OrderAddress } from "@/lib/account";
 import { formatPrice } from "@/lib/currency";
 import { sendCustomerWhatsappSummary } from "@/lib/notify.functions";
 import { shop } from "@/lib/shop";
@@ -22,15 +24,10 @@ export const Route = createFileRoute("/payment")({
   component: Pay,
 });
 
-type PendingAddr = {
+type PendingAddr = Partial<OrderAddress> & {
   name: string;
-  phone?: string;
-  line1?: string;
-  line2?: string;
   city: string;
-  state?: string;
   pin: string;
-  gstin?: string;
 };
 
 type Pending = {
@@ -40,12 +37,22 @@ type Pending = {
   method: string;
   whatsappOptIn?: boolean;
   total: number;
+  subtotal?: number;
+  discount?: number;
+  shipping?: number;
+  coupon?: string;
   billingSameAsShipping?: boolean;
   address: PendingAddr;
   billingAddress?: PendingAddr;
+  customerChannels?: string[];
+  emailProvider?: "resend" | "webhook" | "none";
+  whatsappProvider?: "cloud_api" | "webhook" | "none";
+  createdAt?: string;
   items: {
+    slug?: string;
     name: string;
     qty: number;
+    price?: number;
     colour?: string;
     variant?: string;
     engraving?: { text: string; remarks?: string };
@@ -60,7 +67,7 @@ function Pay() {
   const dispatched = useRef(false);
 
   const buildSummary = (p: Pending) => {
-    const refPart = p.orderRef ? ` (${p.orderRef})` : "";
+    const refPart = p.orderRef ? ` (#${p.orderRef})` : "";
     const itemList = p.items
       .map((i) => {
         const opts = [i.colour, i.variant].filter(Boolean).join(", ");
@@ -81,42 +88,96 @@ function Pay() {
     if (loaded?.method === "Cash on delivery (COD)") {
       shop.clearCart();
     }
-    if (loaded?.whatsappOptIn && loaded.address?.phone && !dispatched.current) {
+    const alreadySentWa = Boolean(
+      loaded?.customerChannels?.some((c) => c === "whatsapp" || c === "whatsapp_webhook"),
+    );
+    if (alreadySentWa) {
+      setWaState("sent");
+    } else if (loaded?.whatsappOptIn && loaded.address?.phone && !dispatched.current) {
       dispatched.current = true;
       setWaState("sending");
       sendCustomerWhatsappSummary({
-        data: { phone: loaded.address.phone, summary: buildSummary(loaded) },
+        data: {
+          phone: loaded.address.phone,
+          summary: buildSummary(loaded),
+          ...(loaded.orderRef ? { orderRef: loaded.orderRef } : {}),
+        },
       })
         .then((res) => setWaState(res.sent ? "sent" : "manual"))
         .catch(() => setWaState("manual"));
     }
     if (loaded?.method === "Cash on delivery (COD)") return;
-    // Online gateway handoff falls back cleanly to WhatsApp link while gateway keys are pending.
     const id = setTimeout(() => setPhase("unavailable"), 2200);
     return () => clearTimeout(id);
   }, []);
 
   const summary = pending ? buildSummary(pending) : "Hi! I'd like to complete my order.";
   const isCod = pending?.method === "Cash on delivery (COD)";
+  const emailAutoSent = Boolean(
+    pending?.customerChannels?.some((c) => c === "email" || c === "email_webhook"),
+  );
+
+  const invoiceOrder = pending
+    ? {
+        id: pending.orderId ?? "preview",
+        number: pending.orderRef ?? "ORDER",
+        customer_email: pending.email ?? "",
+        customer_name: pending.address.name,
+        customer_phone: pending.address.phone ?? "",
+        items: pending.items.map((it) => ({
+          slug: it.slug ?? it.name.toLowerCase().replace(/\s+/g, "-"),
+          name: it.name,
+          qty: it.qty,
+          price: it.price ?? 0,
+          ...(it.colour ? { colour: it.colour } : {}),
+          ...(it.variant ? { variant: it.variant } : {}),
+          ...(it.engraving ? { engraving: it.engraving } : {}),
+        })),
+        address: pending.address,
+        billing_address: pending.billingAddress ?? pending.address,
+        billing_same_as_shipping: pending.billingSameAsShipping !== false,
+        subtotal: pending.subtotal ?? pending.total,
+        discount: pending.discount ?? 0,
+        shipping: pending.shipping ?? 0,
+        total: pending.total,
+        coupon_code: pending.coupon ?? null,
+        payment_label: pending.method,
+        payment_status: isCod ? "cod_pending" : "awaiting_payment",
+        status: "in_production",
+        confirmed_at: null,
+        created_at: pending.createdAt ?? new Date().toISOString(),
+      }
+    : null;
 
   if (isCod && pending) {
+    const emailCopyHref = pending.email
+      ? `mailto:${encodeURIComponent(pending.email)}?subject=${encodeURIComponent(`Your Layer & Loop order #${pending.orderRef ?? ""}`)}&body=${encodeURIComponent(summary)}`
+      : null;
+
     return (
       <Page>
         <section className="flex min-h-[70vh] items-center justify-center bg-ink px-6 py-16 text-ink-foreground">
           <div className="w-full max-w-lg rounded-2xl border border-ink-line bg-ink-soft p-6 md:p-8">
             <CheckCircle2 className="h-10 w-10 text-primary" />
             <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-primary">
-              Cash on delivery confirmed
+              Cash on delivery order placed
             </p>
             <h1 className="mt-2 font-display text-3xl font-bold">Order received</h1>
             <p className="mt-2 text-sm text-ink-muted">
               {pending.orderRef && (
                 <>
-                  Reference <span className="font-semibold text-ink-foreground">{pending.orderRef}</span> ·{" "}
+                  Reference <span className="font-mono font-semibold tabular-nums text-ink-foreground">#{pending.orderRef}</span> ·{" "}
                 </>
               )}
               Pay <span className="font-semibold tabular-nums text-ink-foreground">{formatPrice(pending.total)}</span> on delivery.
             </p>
+
+            <div className="mt-4 flex items-center gap-2 border-l-2 border-amber-400 pl-3 py-0.5 text-xs text-ink-muted">
+              <Clock className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong className="text-ink-foreground">Awaiting studio acceptance</strong> — track live approval and cancel anytime before shipment under My Orders.
+              </span>
+            </div>
 
             <div className="mt-6 space-y-2 border-t border-ink-line pt-4 text-sm">
               {pending.items.map((it, idx) => {
@@ -162,41 +223,74 @@ function Pay() {
               </div>
             </div>
 
-            {pending.whatsappOptIn && (
-              <div className="mt-5 rounded-xl border border-ink-line bg-ink p-4 text-xs">
-                <p className="flex items-center gap-1.5 font-semibold text-ink-foreground">
-                  <MessageCircle className="h-3.5 w-3.5 text-primary" /> WhatsApp order summary
-                </p>
-                <p className="mt-1 text-ink-muted">
-                  {waState === "sent"
-                    ? `Sent automatically to ${pending.address.phone}.`
-                    : "Tap below to open your ready-to-send order summary on WhatsApp."}
-                </p>
-                {s.whatsapp && (
+            {/* Built-in one-click Email & WhatsApp receipt actions */}
+            <div className="mt-5 space-y-3 border-y border-ink-line py-4 text-xs">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-1.5 font-semibold text-ink-foreground">
+                    <Mail className="h-3.5 w-3.5 text-primary" /> Save email copy
+                  </p>
+                  <p className="mt-0.5 text-ink-muted">
+                    {emailAutoSent
+                      ? `Sent automatically to ${pending.email}.`
+                      : `One-click email receipt ready${pending.email ? ` for ${pending.email}` : ""}.`}
+                  </p>
+                </div>
+                {emailCopyHref && (
                   <a
-                    href={waHref(s.whatsapp, summary)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                    href={emailCopyHref}
+                    className="shrink-0 rounded-full border border-ink-line px-3 py-1 text-[11px] font-medium text-ink-foreground hover:border-ink-foreground"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" /> Open WhatsApp summary
+                    Email copy
                   </a>
                 )}
               </div>
-            )}
+
+              {pending.whatsappOptIn && (
+                <div className="flex items-start justify-between gap-3 border-t border-ink-line pt-3">
+                  <div>
+                    <p className="flex items-center gap-1.5 font-semibold text-ink-foreground">
+                      <MessageCircle className="h-3.5 w-3.5 text-primary" /> Save on WhatsApp
+                    </p>
+                    <p className="mt-0.5 text-ink-muted">
+                      {waState === "sent"
+                        ? `Sent automatically to ${pending.address.phone}.`
+                        : "Open a pre-filled WhatsApp summary for this order."}
+                    </p>
+                  </div>
+                  {s.whatsapp && (
+                    <a
+                      href={waHref(s.whatsapp, summary)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 rounded-full bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground"
+                    >
+                      Open WhatsApp
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                to="/products"
-                className="inline-flex items-center justify-center rounded-full bg-ink-foreground px-5 py-2.5 text-sm font-semibold text-ink"
-              >
-                Continue shopping
-              </Link>
+              {invoiceOrder && (
+                <OrderInvoiceButton
+                  order={invoiceOrder}
+                  label="View / Download Invoice"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-ink-foreground px-5 py-2.5 text-sm font-semibold text-ink-foreground hover:bg-ink-foreground hover:text-ink"
+                />
+              )}
               <Link
                 to="/account/orders"
+                className="inline-flex items-center justify-center rounded-full bg-ink-foreground px-5 py-2.5 text-sm font-semibold text-ink"
+              >
+                Track in My Orders
+              </Link>
+              <Link
+                to="/products"
                 className="inline-flex items-center justify-center rounded-full border border-ink-line px-5 py-2.5 text-sm font-semibold text-ink-foreground"
               >
-                View orders
+                Continue shopping
               </Link>
             </div>
           </div>
@@ -238,29 +332,44 @@ function Pay() {
           ) : (
             <>
               <Lock className="mx-auto h-10 w-10 text-primary" />
-              <h1 className="mt-6 font-display text-3xl font-bold">Online payment opens soon</h1>
+              <h1 className="mt-6 font-display text-3xl font-bold">Order logged — complete payment</h1>
               <p className="mt-3 text-sm text-ink-muted">
-                Your order {pending?.orderRef ? `#${pending.orderRef} ` : ""}has been logged with our studio. Send us your order on WhatsApp and we'll share a secure payment link right away.
+                Your order {pending?.orderRef ? `#${pending.orderRef} ` : ""}is saved and awaiting studio acceptance.
+                {emailAutoSent
+                  ? ` A confirmation email was sent to ${pending?.email}.`
+                  : " Send your pre-filled summary on WhatsApp to receive your payment link."}
               </p>
               {pending?.whatsappOptIn && (
                 <p className="mt-3 text-xs text-ink-foreground/85">
                   {waState === "sent"
                     ? `Your WhatsApp order summary has been sent to ${pending.address.phone}.`
-                    : "Your WhatsApp order summary is pre-filled below."}
+                    : "Your WhatsApp order summary is ready below."}
                 </p>
               )}
-              {s.whatsapp && (
-                <a
-                  href={waHref(s.whatsapp, summary)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
-                >
-                  <MessageCircle className="h-4 w-4" /> Complete on WhatsApp
-                </a>
-              )}
-              <div className="mt-4">
-                <Link to="/cart" className="text-xs text-ink-muted underline">
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                {s.whatsapp && (
+                  <a
+                    href={waHref(s.whatsapp, summary)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
+                  >
+                    <MessageCircle className="h-4 w-4" /> Complete on WhatsApp
+                  </a>
+                )}
+                {invoiceOrder && (
+                  <OrderInvoiceButton
+                    order={invoiceOrder}
+                    label="Invoice"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-ink-line px-5 py-3 text-sm font-semibold text-ink-foreground"
+                  />
+                )}
+              </div>
+              <div className="mt-5 flex justify-center gap-4 text-xs text-ink-muted">
+                <Link to="/account/orders" className="underline">
+                  View in My Orders
+                </Link>
+                <Link to="/cart" className="underline">
                   Back to cart
                 </Link>
               </div>

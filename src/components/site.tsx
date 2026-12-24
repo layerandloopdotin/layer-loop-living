@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Heart,
-  Menu,
   MessageCircle,
   ShoppingBag,
   User,
@@ -20,6 +19,7 @@ import {
   HoverMenu,
   ProductsPanel,
 } from "@/components/header-menus";
+import { useWorldTransition } from "@/components/motion";
 
 /** Wishlist toggle — an outline heart that fills in once saved. */
 export function WishButton({
@@ -112,10 +112,14 @@ function BurgerMenu({
       <SheetTrigger asChild>
         <button
           type="button"
-          aria-label={`Open menu${badgeTotal ? ` (${badgeTotal} in cart)` : ""}`}
-          className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink-line text-ink-foreground transition-colors hover:border-ink-foreground"
+          aria-label={open ? "Close menu" : `Open menu${badgeTotal ? ` (${badgeTotal} in cart)` : ""}`}
+          className="btn-tactile relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-ink-line text-ink-foreground transition-colors hover:border-ink-foreground"
         >
-          <Menu className="h-4 w-4" />
+          <span className="nav-burger" data-open={open ? "true" : "false"} aria-hidden="true">
+            <span className="nav-burger-bar" />
+            <span className="nav-burger-bar" />
+            <span className="nav-burger-bar" />
+          </span>
           <FloatingCountBadge count={badgeTotal} className="-right-1 -top-1" />
         </button>
       </SheetTrigger>
@@ -125,53 +129,57 @@ function BurgerMenu({
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
 
-        <div className="mt-8">
+        <div className="drawer-item-in mt-8" style={{ animationDelay: "30ms" }}>
           <WorldSwitch />
         </div>
 
-        <div className="mt-5 grid grid-cols-3 gap-2">
+        <div
+          className="drawer-item-in mt-5 grid grid-cols-3 border-y border-ink-line py-3"
+          style={{ animationDelay: "70ms" }}
+        >
           <Link
             to="/wishlist"
             onClick={() => setOpen(false)}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-line bg-ink-soft px-3 py-3 text-center transition-colors hover:border-ink-foreground"
+            className="btn-tactile flex min-h-[52px] flex-col items-center justify-center gap-1.5 text-ink-foreground/90 transition-colors hover:text-primary"
           >
             <span className="relative inline-flex items-center justify-center">
-              <Heart className="h-4 w-4" fill={wishlistCount > 0 ? "currentColor" : "none"} />
-              <FloatingCountBadge count={wishlistCount} className="-right-2.5 -top-2" />
+              <Heart className="h-[22px] w-[22px]" strokeWidth={1.75} fill={wishlistCount > 0 ? "currentColor" : "none"} />
+              <FloatingCountBadge count={wishlistCount} className="-right-2 -top-1.5" />
             </span>
-            <span className="text-xs font-semibold">Wishlist</span>
+            <span className="text-[11px] font-medium tracking-wide">Wishlist</span>
           </Link>
           <Link
             to="/cart"
             onClick={() => setOpen(false)}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-line bg-ink-soft px-3 py-3 text-center transition-colors hover:border-ink-foreground"
+            className="btn-tactile flex min-h-[52px] flex-col items-center justify-center gap-1.5 border-x border-ink-line/70 text-ink-foreground/90 transition-colors hover:text-primary"
           >
             <span className="relative inline-flex items-center justify-center">
-              <ShoppingBag className="h-4 w-4" />
-              <FloatingCountBadge count={cartCount} className="-right-2.5 -top-2" />
+              <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.75} />
+              <FloatingCountBadge count={cartCount} className="-right-2 -top-1.5" />
             </span>
-            <span className="text-xs font-semibold">Cart</span>
+            <span className="text-[11px] font-medium tracking-wide">Cart</span>
           </Link>
           <Link
             to="/account"
             onClick={() => setOpen(false)}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-line bg-ink-soft px-3 py-3 text-center transition-colors hover:border-ink-foreground"
+            className="btn-tactile flex min-h-[52px] flex-col items-center justify-center gap-1.5 text-ink-foreground/90 transition-colors hover:text-primary"
           >
-            <User className="h-4 w-4" />
-            <span className="text-xs font-semibold">My account</span>
+            <User className="h-[22px] w-[22px]" strokeWidth={1.75} />
+            <span className="text-[11px] font-medium tracking-wide">Account</span>
           </Link>
         </div>
 
         <nav className="mt-5 flex flex-col">
           {s.nav
             .filter((n) => n.path !== "/contactus")
-            .map((n) => (
+            .map((n, i) => (
               <Link
                 key={n.label + n.path}
                 to={n.path as "/"}
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: true }}
-                className="border-b border-ink-line py-3.5 font-display text-xl font-bold uppercase text-ink-muted transition-colors hover:text-ink-foreground"
+                style={{ animationDelay: `${100 + i * 38}ms` }}
+                className="drawer-item-in border-b border-ink-line py-3.5 font-display text-xl font-bold uppercase text-ink-muted transition-colors hover:text-ink-foreground"
                 activeProps={{ className: "!text-ink-foreground" }}
               >
                 {n.label}
@@ -179,27 +187,37 @@ function BurgerMenu({
             ))}
         </nav>
 
-        <div className="mt-auto space-y-3 pb-4 pt-6">
+        <div
+          className="drawer-item-in mt-auto space-y-3 pb-4 pt-6"
+          style={{ animationDelay: "280ms" }}
+        >
           <Link
             to="/contactus"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground"
+            className="btn-tactile group flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground"
           >
-            {s.contactButton} <ArrowRight className="h-4 w-4" />
+            {s.contactButton}{" "}
+            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
           {s.whatsapp && (
             <a
               href={waHref(s.whatsapp)}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-2 rounded-full border border-ink-line px-5 py-3 text-sm"
+              className="btn-tactile flex items-center justify-center gap-2 rounded-full border border-ink-line px-5 py-3 text-sm hover:border-ink-foreground"
             >
               <MessageCircle className="h-4 w-4" /> WhatsApp
             </a>
           )}
           <div className="flex flex-wrap justify-center gap-4 pt-2 text-xs text-ink-muted">
             {s.socials.map((x) => (
-              <a key={x.label + x.url} href={x.url} target="_blank" rel="noreferrer">
+              <a
+                key={x.label + x.url}
+                href={x.url}
+                target="_blank"
+                rel="noreferrer"
+                className="transition-colors hover:text-ink-foreground"
+              >
                 {x.label}
               </a>
             ))}
@@ -217,7 +235,17 @@ export function SiteHeader() {
   const site = useSite();
   const s = site.content("settings");
   const [searching, setSearching] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const { activeWorldTransition } = useWorldTransition();
+  const condensed = scrolled && !activeWorldTransition;
   const nav = s.nav.filter((n) => !hiddenNav(n.path));
+
+  useEffect(() => {
+    const sync = () => setScrolled(window.scrollY > 24);
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, []);
 
   // Clean out stale/deleted slugs so phantom counts can never appear
   useEffect(() => {
@@ -231,10 +259,24 @@ export function SiteHeader() {
   );
 
   return (
-    <header className="relative z-40 border-b border-ink-line bg-ink text-ink-foreground">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 md:gap-6 md:px-6 md:py-4">
+    <header
+      data-site-header=""
+      data-scrolled={condensed ? "true" : "false"}
+      className={`sticky top-0 z-40 border-b text-ink-foreground transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-out ${
+        condensed
+          ? "border-ink-line/80 bg-ink/88 shadow-[0_10px_32px_-22px_rgb(0_0_0_/_0.7)] backdrop-blur-md"
+          : "border-ink-line bg-ink"
+      }`}
+    >
+      <div
+        className={`mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 transition-[padding] duration-300 ease-out md:gap-6 md:px-6 ${
+          condensed ? "py-2 md:py-2.5" : "py-3 md:py-4"
+        }`}
+      >
         <div className={`flex min-w-0 items-center gap-8 lg:gap-10 ${searching ? "max-md:hidden" : ""}`}>
-          <Logo />
+          <div className={`origin-left transition-transform duration-300 ease-out ${condensed ? "scale-[0.95]" : "scale-100"}`}>
+            <Logo />
+          </div>
           {!searching && (
             <nav className="hidden items-center gap-7 text-sm md:flex">
               {nav.map((n) => {
@@ -243,8 +285,8 @@ export function SiteHeader() {
                     key={n.label + n.path}
                     to={n.path as "/"}
                     activeOptions={{ exact: true }}
-                    className="inline-flex items-center border-b-2 border-transparent py-1 text-ink-muted transition-colors hover:text-ink-foreground"
-                    activeProps={{ className: "!border-ink-foreground !text-ink-foreground" }}
+                    className="nav-link-slide inline-flex items-center py-1 text-ink-muted transition-colors duration-200 hover:text-ink-foreground"
+                    activeProps={{ className: "!text-ink-foreground" }}
                   >
                     {n.label}
                   </Link>
@@ -264,7 +306,7 @@ export function SiteHeader() {
           className={`flex items-center justify-end gap-2 ${searching ? "min-w-0 flex-1" : "shrink-0"}`}
         >
           {!searching && (
-            <div className="inline-flex shrink-0">
+            <div className="hidden shrink-0 md:inline-flex">
               <WorldSwitch compact />
             </div>
           )}

@@ -24,6 +24,8 @@ export const Route = createFileRoute("/payment")({
   component: Pay,
 });
 
+const COD_METHOD = "Cash on delivery (COD)";
+
 type PendingAddr = Partial<OrderAddress> & {
   name: string;
   city: string;
@@ -59,12 +61,24 @@ type Pending = {
   }[];
 };
 
+declare global {
+  interface Window {
+    Razorpay?: new (o: Record<string, unknown>) => {
+      open: () => void;
+      on: (e: string, cb: (r: unknown) => void) => void;
+    };
+  }
+}
+
 function Pay() {
   const s = useSite().content("settings");
   const [pending, setPending] = useState<Pending | null>(null);
-  const [phase, setPhase] = useState<"redirecting" | "unavailable">("redirecting");
+  const [checked, setChecked] = useState(false);
+  const [phase, setPhase] = useState<"starting" | "paying" | "success" | "failed">("starting");
+  const [message, setMessage] = useState("");
   const [waState, setWaState] = useState<"idle" | "sending" | "sent" | "manual">("idle");
   const dispatched = useRef(false);
+  const started = useRef(false);
 
   const buildSummary = (p: Pending) => {
     const refPart = p.orderRef ? ` (#${p.orderRef})` : "";
@@ -85,7 +99,8 @@ function Pay() {
     } catch {
       /* ignore */
     }
-    if (loaded?.method === "Cash on delivery (COD)") {
+    setChecked(true);
+    if (loaded?.method === COD_METHOD) {
       shop.clearCart();
     }
     const alreadySentWa = Boolean(
@@ -106,13 +121,102 @@ function Pay() {
         .then((res) => setWaState(res.sent ? "sent" : "manual"))
         .catch(() => setWaState("manual"));
     }
-    if (loaded?.method === "Cash on delivery (COD)") return;
-    const id = setTimeout(() => setPhase("unavailable"), 2200);
-    return () => clearTimeout(id);
   }, []);
 
+  // Online payment (Razorpay) — create the order server-side, open the checkout
+  // modal, verify the signature, then mark the stored order paid.
+  useEffect(() => {
+    if (!pending || started.current || pending.method === COD_METHOD) return;
+    started.current = true;
+
+    const submitFor = async () => {
+      // 1. create a razorpay order on the server
+      const rpResp = await fetch("/api/pay/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amountInPaise: Math.round(pending.total * 100),
+          receipt: pending.orderRef ?? "LL" + Date.now(),
+          name: pending.address.name,
+          email: pending.email,
+          contact: pending.address.phone,
+        }),
+      });
+      const rp = await rpResp.json();
+      if (!rp.ok) {
+        setMessage(rp.message ?? "Payment gateway error - try again.");
+        setPhase("failed");
+        return;
+      }
+
+      // 2. open checkout.js
+      if (!window.Razorpay) {
+        await new Promise<void>((res, rej) => {
+          const sc = document.createElement("script");
+          sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+          sc.onload = () => res();
+          sc.onerror = () => rej(new Error("Failed to load payment library"));
+          document.body.appendChild(sc);
+        }).catch(() => {
+          setMessage("Failed to load payment library.");
+          setPhase("failed");
+        });
+        if (!window.Razorpay) return;
+      }
+      setPhase("paying");
+      const rzp = new window.Razorpay({
+        key: rp.order.keyId,
+        amount: rp.order.amount,
+        currency: rp.order.currency,
+        name: "Layer & Loop",
+        description: pending.items.map((i) => `${i.name} × ${i.qty}`).join(", ").slice(0, 120),
+        order_id: rp.order.id,
+        prefill: { name: pending.address.name, email: pending.email, contact: pending.address.phone },
+        theme: { color: "#FF4925" },
+        handler: async (resp: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          const vResp = await fetch("/api/pay/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...resp, orderId: pending.orderId }),
+          });
+          const v = await vResp.json();
+          if (!v.ok) {
+            setMessage(v.message ?? "Verification failed");
+            setPhase("failed");
+            return;
+          }
+          // 3. the authoritative mark-paid happens server-side inside
+          // /api/pay/verify (store + supabase mirror).
+          sessionStorage.removeItem("ll-checkout");
+          try {
+            shop.clearCart();
+          } catch {
+            /* ignore */
+          }
+          setPhase("success");
+        },
+        modal: {
+          ondismiss: () => {
+            setMessage("Payment cancelled — your order is saved; complete it on WhatsApp or retry.");
+            setPhase("failed");
+          },
+        },
+      });
+      rzp.open();
+    };
+
+    submitFor().catch((e) => {
+      setMessage(String(e?.message ?? e).slice(0, 160));
+      setPhase("failed");
+    });
+  }, [pending]);
+
   const summary = pending ? buildSummary(pending) : "Hi! I'd like to complete my order.";
-  const isCod = pending?.method === "Cash on delivery (COD)";
+  const isCod = pending?.method === COD_METHOD;
   const emailAutoSent = Boolean(
     pending?.customerChannels?.some((c) => c === "email" || c === "email_webhook"),
   );
@@ -142,7 +246,7 @@ function Pay() {
         total: pending.total,
         coupon_code: pending.coupon ?? null,
         payment_label: pending.method,
-        payment_status: isCod ? "cod_pending" : "awaiting_payment",
+        payment_status: isCod ? ("cod_pending" as const) : phase === "success" ? ("paid" as const) : ("awaiting_payment" as const),
         status: "in_production",
         confirmed_at: null,
         created_at: pending.createdAt ?? new Date().toISOString(),
@@ -303,10 +407,29 @@ function Pay() {
     <Page>
       <section className="flex min-h-[70vh] items-center justify-center bg-ink px-6 py-20 text-ink-foreground">
         <div className="w-full max-w-md text-center">
-          {phase === "redirecting" ? (
+          {!checked ? (
             <>
               <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
               <h1 className="mt-6 font-display text-3xl font-bold">Redirecting to secure payment…</h1>
+              <p className="mt-3 text-sm text-ink-muted">Please don't refresh or press back.</p>
+            </>
+          ) : !pending ? (
+            <>
+              <Lock className="mx-auto h-10 w-10 text-primary" />
+              <h1 className="mt-6 font-display text-3xl font-bold">Nothing to pay</h1>
+              <p className="mt-3 text-sm text-ink-muted">Start a new order from the cart.</p>
+              <div className="mt-4">
+                <Link to="/cart" className="text-xs text-ink-muted underline">
+                  Back to cart
+                </Link>
+              </div>
+            </>
+          ) : phase === "starting" || phase === "paying" ? (
+            <>
+              <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+              <h1 className="mt-6 font-display text-3xl font-bold">
+                {phase === "paying" ? "Complete your payment…" : "Redirecting to secure payment…"}
+              </h1>
               <p className="mt-3 text-sm text-ink-muted">
                 Please don't refresh or press back.
                 {pending && (
@@ -329,24 +452,46 @@ function Pay() {
                 <Lock className="h-3.5 w-3.5" /> Encrypted, secure checkout
               </p>
             </>
-          ) : (
+          ) : phase === "success" ? (
+            <>
+              <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
+              <h1 className="mt-6 font-display text-3xl font-bold">Payment received!</h1>
+              <p className="mt-3 text-sm text-ink-muted">
+                Thank you{pending?.address.name ? `, ${pending.address.name}` : ""} — your order{" "}
+                {pending?.orderRef ? <span className="font-semibold">#{pending.orderRef}</span> : null} is confirmed. We'll
+                begin preparing it right away{pending ? ` and message ${pending.address.phone ?? "you"} if needed` : ""}.
+              </p>
+              {emailAutoSent && pending?.email && (
+                <p className="mt-2 text-xs text-ink-muted">A confirmation email was sent to {pending.email}.</p>
+              )}
+              <div className="mt-8 flex flex-col items-center gap-3">
+                {invoiceOrder && (
+                  <OrderInvoiceButton
+                    order={invoiceOrder}
+                    label="View / Download Invoice"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-ink-foreground px-5 py-2.5 text-sm font-semibold text-ink-foreground hover:bg-ink-foreground hover:text-ink"
+                  />
+                )}
+                <Link
+                  to="/products"
+                  className="inline-flex items-center rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
+                >
+                  Continue shopping
+                </Link>
+                <Link to="/account/orders" className="text-xs text-ink-muted underline">
+                  Track in My Orders
+                </Link>
+              </div>
+            </>
+          ) : phase === "failed" ? (
             <>
               <Lock className="mx-auto h-10 w-10 text-primary" />
-              <h1 className="mt-6 font-display text-3xl font-bold">Order logged — complete payment</h1>
+              <h1 className="mt-6 font-display text-3xl font-bold">{message || "Payment didn't complete"}</h1>
               <p className="mt-3 text-sm text-ink-muted">
-                Your order {pending?.orderRef ? `#${pending.orderRef} ` : ""}is saved and awaiting studio acceptance.
-                {emailAutoSent
-                  ? ` A confirmation email was sent to ${pending?.email}.`
-                  : " Send your pre-filled summary on WhatsApp to receive your payment link."}
+                Your order {pending?.orderRef ? `#${pending.orderRef} ` : ""}is saved. You can retry now or finish on
+                WhatsApp.
               </p>
-              {pending?.whatsappOptIn && (
-                <p className="mt-3 text-xs text-ink-foreground/85">
-                  {waState === "sent"
-                    ? `Your WhatsApp order summary has been sent to ${pending.address.phone}.`
-                    : "Your WhatsApp order summary is ready below."}
-                </p>
-              )}
-              <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <div className="mt-8 flex flex-col items-center gap-3">
                 {s.whatsapp && (
                   <a
                     href={waHref(s.whatsapp, summary)}
@@ -357,19 +502,30 @@ function Pay() {
                     <MessageCircle className="h-4 w-4" /> Complete on WhatsApp
                   </a>
                 )}
-                {invoiceOrder && (
-                  <OrderInvoiceButton
-                    order={invoiceOrder}
-                    label="Invoice"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-ink-line px-5 py-3 text-sm font-semibold text-ink-foreground"
-                  />
-                )}
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="rounded-full border border-current px-6 py-3 text-sm font-semibold"
+                >
+                  Retry payment
+                </button>
+                <div className="mt-2 flex gap-4 text-xs text-ink-muted">
+                  <Link to="/account/orders" className="underline">
+                    View in My Orders
+                  </Link>
+                  <Link to="/cart" className="underline">
+                    Back to cart
+                  </Link>
+                </div>
               </div>
-              <div className="mt-5 flex justify-center gap-4 text-xs text-ink-muted">
-                <Link to="/account/orders" className="underline">
-                  View in My Orders
-                </Link>
-                <Link to="/cart" className="underline">
+            </>
+          ) : (
+            <>
+              <Lock className="mx-auto h-10 w-10 text-primary" />
+              <h1 className="mt-6 font-display text-3xl font-bold">Nothing to pay</h1>
+              <p className="mt-3 text-sm text-ink-muted">Start a new order from the cart.</p>
+              <div className="mt-4">
+                <Link to="/cart" className="text-xs text-ink-muted underline">
                   Back to cart
                 </Link>
               </div>

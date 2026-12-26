@@ -1,0 +1,32 @@
+diff --git a/src/routes/signin.tsx b/src/routes/signin.tsx
+index f2b9bb1..a9a6b85 100644
+--- a/src/routes/signin.tsx
++++ b/src/routes/signin.tsx
+@@ -51,21 +51,12 @@ function Login() {
+   };
+ 
+   const social = (p: "google" | "apple") => run(async () => {
+-    const hasSupabase = Boolean(import.meta.env["VITE_SUPABASE_URL"]);
+-    if (!hasSupabase && p === "google") {
+-      await signInWithGooglePopup();
+-      navigate({ to: "/account", replace: true });
+-      return;
+-    }
+-    const r = await lovable.auth.signInWithOAuth(p, { redirect_uri: window.location.origin + "/signin" });
+-    if (r.error) {
+-      if (p === "google") {
+-        await signInWithGooglePopup();
+-        navigate({ to: "/account", replace: true });
+-        return;
+-      }
+-      throw new Error(r.error.message ?? "Sign in failed");
+-    }
++    if (p === "apple") throw new Error("Apple sign-in is coming soon.");
++    const { error } = await supabase.auth.signInWithOAuth({
++      provider: "google",
++      options: { redirectTo: window.location.origin + "/signin" },
++    });
++    if (error) throw new Error(error.message ?? "Sign in failed");
+   });
+ 
+   const sendOtp = (e: React.FormEvent) => { e.preventDefault(); run(async () => {
